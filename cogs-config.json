@@ -1,0 +1,66 @@
+{
+  "design_tokens": {
+    "primary": "#4f46e5",
+    "primary_light": "#eef2ff",
+    "secondary": "#0d9488",
+    "secondary_light": "#ccfbf1",
+    "green": "#059669",
+    "green_light": "#ecfdf5",
+    "red": "#dc2626",
+    "red_light": "#fef2f2",
+    "amber": "#d97706",
+    "amber_light": "#fffbeb",
+    "blue": "#2563eb",
+    "blue_light": "#dbeafe",
+    "dark": "#111827",
+    "gray": "#6b7280",
+    "surface": "#f3f4f6",
+    "card": "#f9fafb",
+    "border": "#e5e7eb"
+  },
+  "benchmarks": {
+    "voice_margin_pct": { "target": 60, "warn": 40, "floor": 30 },
+    "sms_margin_pct": { "target": 55, "warn": 40, "floor": 30 },
+    "combined_margin_pct": { "target": 55, "warn": 40, "floor": 30 },
+    "voice_cost_per_call": { "target": 0.22, "warn": 0.35 },
+    "sms_cost_per_convo": { "target": 0.10, "warn": 0.20 },
+    "llm_actual_per_call": { "target": 0.05, "warn": 0.10 },
+    "cx_cost_per_interaction": { "target": 2.50, "warn": 5.00 },
+    "blended_fully_loaded": { "target": 1.00, "warn": 2.00 },
+    "nrr_pct": { "target": 105, "warn": 95, "floor": 90 },
+    "model_accuracy_pct": { "target": 2, "warn": 5 }
+  },
+  "margin_thresholds": {
+    "green": 60,
+    "amber": 40,
+    "red": 0
+  },
+  "scenarios": {
+    "base":         { "label": "Base Case",     "llm_mult": 1.00, "vol_mult": 1.00, "cx_ftes": null },
+    "llm_up":       { "label": "LLM +25%",      "llm_mult": 1.25, "vol_mult": 1.00, "cx_ftes": null },
+    "vol_up":       { "label": "Volume +50%",    "llm_mult": 1.00, "vol_mult": 1.50, "cx_ftes": null },
+    "llm_down":     { "label": "LLM -30%",      "llm_mult": 0.70, "vol_mult": 1.00, "cx_ftes": null },
+    "worst_case":   { "label": "Worst Case",     "llm_mult": 1.50, "vol_mult": 1.30, "cx_ftes": null }
+  },
+  "slider_ranges": {
+    "llm_mult":     { "min": 0.5, "max": 2.0, "step": 0.05, "default": 1.0 },
+    "vol_mult":     { "min": 0.5, "max": 3.0, "step": 0.1,  "default": 1.0 },
+    "cx_ftes":      { "min": 2,   "max": 8,   "step": 0.5,  "default": 3.0 },
+    "sms_growth":   { "min": 0.05,"max": 0.30,"step": 0.01, "default": 0.12 },
+    "cx_voice_pct": { "min": 0.50,"max": 1.00,"step": 0.05, "default": 0.80 }
+  },
+  "assumption_ranges": {
+    "voice_growth_rate_monthly":  { "min": -0.05, "max": 0.15, "step": 0.005, "default": 0.05,  "label": "Voice Growth (Monthly %)",   "group": "growth",    "format": "pct" },
+    "sms_growth_rate_monthly":    { "min": 0.05,  "max": 0.30, "step": 0.01,  "default": 0.12,  "label": "SMS Growth (Monthly %)",     "group": "growth",    "format": "pct" },
+    "webchat_growth_rate_monthly":{ "min": 0.00,  "max": 0.20, "step": 0.01,  "default": 0.00,  "label": "Webchat Growth (Monthly %)", "group": "growth",    "format": "pct" },
+    "new_customers_per_month":    { "min": 0,     "max": 10,   "step": 1,     "default": 2,     "label": "New Customers / Month",      "group": "growth",    "format": "int" },
+    "monthly_churn_rate":         { "min": 0.00,  "max": 0.05, "step": 0.005, "default": 0.015, "label": "Monthly Churn Rate",         "group": "retention", "format": "pct" },
+    "churn_threshold":            { "min": 0.10,  "max": 0.50, "step": 0.05,  "default": 0.30,  "label": "Churn Threshold (Survival)", "group": "retention", "format": "pct" },
+    "llm_cost_decline_monthly":   { "min": 0.00,  "max": 0.05, "step": 0.005, "default": 0.02,  "label": "LLM Cost Decline (Monthly %)", "group": "cost",   "format": "pct" },
+    "llm_cost_multiplier":        { "min": 0.50,  "max": 2.00, "step": 0.05,  "default": 1.00,  "label": "LLM Cost Multiplier",        "group": "cost",     "format": "mult" },
+    "cx_ftes_current":            { "min": 2.0,   "max": 8.0,  "step": 0.5,   "default": 3.0,   "label": "CX FTEs (Current)",          "group": "staffing", "format": "num" },
+    "cx_fte_ramp_rate":           { "min": 0.0,   "max": 2.0,  "step": 0.5,   "default": 1.0,   "label": "CX FTE Ramp (FTEs/Year)",    "group": "staffing", "format": "num" },
+    "cx_cost_per_fte":            { "min": 40000,  "max": 80000, "step": 5000, "default": 55000, "label": "Cost per FTE (Annual)",       "group": "staffing", "format": "usd" },
+    "cx_voice_pct":               { "min": 0.50,  "max": 1.00, "step": 0.05,  "default": 0.80,  "label": "CX Voice Allocation %",      "group": "staffing", "format": "pct" }
+  }
+}

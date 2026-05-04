@@ -1,0 +1,3124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HOAi — Unified COGS Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+<style>
+/* ── Institutional palette ───────────────────────────────────────────── */
+:root {
+  --bg: #fafafa;
+  --white: #ffffff;
+  --card: #ffffff;
+  --surface: #f5f5f4;
+  --hover: #fafaf9;
+  --border: #e7e5e4;
+  --border-strong: #d6d3d1;
+  --rule: #a8a29e;
+  --text: #1c1917;
+  --text-secondary: #44403c;
+  --muted: #78716c;
+  --faint: #a8a29e;
+  --navy: #1e3a5f;
+  --navy-light: #e8edf2;
+  --positive: #166534;
+  --positive-bg: #f0fdf4;
+  --negative: #991b1b;
+  --negative-bg: #fef2f2;
+  --caution: #92400e;
+  --caution-bg: #fffbeb;
+  --blue-muted: #1e40af;
+  --teal-muted: #115e59;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.45; font-size: 13px;
+}
+.container { max-width: 1400px; margin: 0 auto; padding: 0 2rem; }
+
+/* ── Header ──────────────────────────────────────────────────────────── */
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--navy); color: #fff; padding: .6rem 0;
+  border-bottom: 2px solid #0f2640;
+}
+header .container { display: flex; justify-content: space-between; align-items: center; }
+header h1 { font-size: .95rem; font-weight: 600; letter-spacing: .02em; }
+header .meta { font-size: .7rem; opacity: .7; text-align: right; font-family: 'IBM Plex Mono', monospace; }
+
+/* ── Navigation ──────────────────────────────────────────────────────── */
+nav {
+  position: sticky; top: 37px; z-index: 90;
+  background: var(--white); border-bottom: 1px solid var(--border); padding: 0;
+}
+nav .container { display: flex; gap: 0; overflow-x: auto; }
+nav button {
+  padding: .5rem 1rem; background: none; border: none;
+  border-bottom: 2px solid transparent; color: var(--muted);
+  font-family: inherit; font-size: .75rem; font-weight: 500;
+  cursor: pointer; white-space: nowrap; transition: all .12s ease;
+  text-transform: uppercase; letter-spacing: .06em;
+}
+nav button:hover:not(.active) { color: var(--text); background: var(--surface); }
+nav button.active { color: var(--navy); border-bottom-color: var(--navy); font-weight: 600; }
+
+/* ── Main ────────────────────────────────────────────────────────────── */
+main { padding: 1.25rem 0 2rem; }
+
+/* ── Grid ────────────────────────────────────────────────────────────── */
+.grid { display: grid; gap: 1rem; }
+.gc2 { grid-template-columns: repeat(2, 1fr); }
+.gc3 { grid-template-columns: repeat(3, 1fr); }
+.gc4 { grid-template-columns: repeat(4, 1fr); }
+.gc5 { grid-template-columns: repeat(5, 1fr); }
+@media (max-width: 1100px) { .gc3, .gc4, .gc5 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 700px) { .gc2, .gc3, .gc4, .gc5 { grid-template-columns: 1fr; } }
+
+/* ── Panel (replaces "card") ─────────────────────────────────────────── */
+.panel {
+  background: var(--card); border: 1px solid var(--border); padding: .875rem 1rem;
+}
+.panel-title {
+  font-size: .7rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--muted); margin-bottom: .625rem;
+  padding-bottom: .375rem; border-bottom: 1px solid var(--border);
+}
+
+/* ── Section headers (workbook-style) ────────────────────────────────── */
+.wb-section {
+  font-size: .8rem; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--navy); margin: 1.5rem 0 .625rem;
+  padding: .375rem 0; border-bottom: 2px solid var(--navy);
+}
+
+/* ── Metric line (key-value pair) ────────────────────────────────────── */
+.metric-row {
+  display: flex; justify-content: space-between; align-items: baseline;
+  padding: .25rem 0; border-bottom: 1px solid var(--surface);
+  font-size: .8rem;
+}
+.metric-row:last-child { border-bottom: none; }
+.metric-row .label { color: var(--text-secondary); }
+.metric-row .value {
+  font-family: 'IBM Plex Mono', monospace; font-size: .8rem; font-weight: 500;
+  text-align: right;
+}
+.metric-row .delta {
+  font-size: .7rem; margin-left: .5rem;
+}
+.metric-row.total { font-weight: 600; border-top: 1px solid var(--border-strong); border-bottom: 2px solid var(--border-strong); padding: .375rem 0; }
+
+/* ── Compact KPI strip ───────────────────────────────────────────────── */
+.kpi-strip { display: flex; gap: 0; border: 1px solid var(--border); background: var(--white); }
+.kpi-cell {
+  flex: 1; padding: .625rem .75rem; border-right: 1px solid var(--border);
+  text-align: center;
+}
+.kpi-cell:last-child { border-right: none; }
+.kpi-cell .kpi-label { font-size: .65rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .25rem; }
+.kpi-cell .kpi-value { font-family: 'IBM Plex Mono', monospace; font-size: 1.05rem; font-weight: 500; }
+.kpi-cell .kpi-delta { font-size: .65rem; margin-top: .125rem; }
+.kpi-cell .kpi-sub { font-size: .65rem; color: var(--faint); margin-top: .125rem; }
+
+/* ── Color treatments (institutional — muted, no backgrounds) ────────── */
+.pos { color: var(--positive); }
+.neg { color: var(--negative); }
+.caut { color: var(--caution); }
+.flat-c { color: var(--muted); }
+
+/* ── Chart canvas ────────────────────────────────────────────────────── */
+.chart-wrap { position: relative; width: 100%; }
+.chart-wrap canvas { width: 100% !important; }
+
+/* ── Tables ──────────────────────────────────────────────────────────── */
+.ledger { width: 100%; border-collapse: collapse; font-size: .78rem; }
+.ledger th {
+  text-align: left; padding: .375rem .625rem; border-bottom: 2px solid var(--border-strong);
+  font-weight: 600; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em;
+  color: var(--muted); cursor: pointer; user-select: none; white-space: nowrap;
+  background: var(--surface);
+}
+.ledger th:hover { background: var(--hover); }
+.ledger td {
+  padding: .3rem .625rem; border-bottom: 1px solid var(--border);
+  font-family: 'IBM Plex Mono', monospace; font-size: .78rem;
+}
+.ledger tr:hover td { background: var(--hover); }
+.ledger .r { text-align: right; }
+.ledger .row-total td { font-weight: 600; border-top: 1px solid var(--border-strong); border-bottom: 2px double var(--border-strong); }
+.ledger .l { font-family: 'IBM Plex Sans', sans-serif; }
+
+/* ── Sliders (institutional) ─────────────────────────────────────────── */
+.slider-row { display: flex; align-items: center; gap: .75rem; margin: .5rem 0; font-size: .8rem; }
+.slider-row label { min-width: 170px; color: var(--text-secondary); }
+.slider-row input[type=range] { flex: 1; accent-color: var(--navy); height: 4px; }
+.slider-row .slider-out { font-family: 'IBM Plex Mono', monospace; font-weight: 500; min-width: 3.5rem; text-align: right; }
+
+/* ── Scenario tabs ───────────────────────────────────────────────────── */
+.scenario-bar { display: flex; gap: 0; border: 1px solid var(--border); margin: .75rem 0; }
+.scenario-btn {
+  flex: 1; padding: .4rem .75rem; background: var(--white); border: none;
+  border-right: 1px solid var(--border); font-family: inherit;
+  font-size: .72rem; font-weight: 500; cursor: pointer; text-align: center;
+  color: var(--text-secondary); text-transform: uppercase; letter-spacing: .04em;
+}
+.scenario-btn:last-child { border-right: none; }
+.scenario-btn:hover { background: var(--surface); }
+.scenario-btn.active { background: var(--navy); color: #fff; }
+
+/* ── Expand row ──────────────────────────────────────────────────────── */
+.expand-row td { padding: 0; }
+.expand-content { padding: .5rem .75rem; background: var(--surface); }
+
+/* ── Status badges ───────────────────────────────────────────────────── */
+.status-badge { display: inline-block; padding: .1rem .4rem; border-radius: 3px; font-size: .6rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.status-active { background: var(--green-light, #ecfdf5); color: var(--green, #059669); }
+.status-terminated { background: var(--red-light, #fef2f2); color: var(--red, #dc2626); }
+.status-paused { background: var(--amber-light, #fffbeb); color: var(--amber, #d97706); }
+
+/* ── Footnote ────────────────────────────────────────────────────────── */
+.footnote {
+  font-size: .68rem; color: var(--faint); margin-top: .5rem; font-style: italic;
+}
+
+/* ── Financial Model Ledger ──────────────────────────────────────────── */
+.fm-ledger-wrap {
+  overflow-x: auto; border: 1px solid var(--border); background: var(--white);
+}
+.fm-ledger {
+  border-collapse: collapse; width: max-content; min-width: 100%; font-size: .72rem;
+  font-family: 'IBM Plex Mono', monospace;
+}
+.fm-ledger th, .fm-ledger td {
+  padding: .3rem .6rem; white-space: nowrap; text-align: right; border-bottom: 1px solid var(--border);
+}
+.fm-ledger th { font-family: 'IBM Plex Sans', sans-serif; font-size: .65rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); position: sticky; top: 0; background: var(--white); z-index: 2; }
+.fm-ledger td:first-child, .fm-ledger th:first-child {
+  text-align: left; position: sticky; left: 0; background: var(--white); z-index: 3;
+  border-right: 2px solid var(--border-strong); min-width: 180px; font-family: 'IBM Plex Sans', sans-serif;
+}
+.fm-ledger th:first-child { z-index: 4; }
+.fm-ledger td.proj { font-style: italic; background: #fafaf9; }
+.fm-ledger td.proj:first-child { background: var(--white); font-style: normal; }
+.fm-ledger td.current { background: var(--navy-light); }
+.fm-ledger td.current:first-child { background: var(--white); }
+.fm-ledger .fm-section-header td { font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--navy); font-size: .68rem; padding-top: .5rem; font-family: 'IBM Plex Sans', sans-serif; }
+.fm-ledger .fm-indent td:first-child { padding-left: 1.2rem; color: var(--text-secondary); }
+.fm-ledger .fm-subtotal td { font-weight: 600; border-top: 1px solid var(--border-strong); }
+.fm-ledger .fm-subtotal-major td { font-weight: 600; border-top: 2px double var(--border-strong); background: var(--surface); }
+.fm-ledger .fm-subtotal-major td.proj { background: #f5f4f0; }
+.fm-ledger .fm-subtotal-major td.current { background: #dce4ed; }
+.fm-ledger .fm-pct-row td { font-size: .65rem; color: var(--muted); font-style: italic; border-bottom: none; }
+.fm-ledger .negative { color: var(--negative); }
+.fm-ledger .fm-indent-2 td:first-child { padding-left: 2.2rem; color: var(--muted); font-size: .68rem; }
+.fm-ledger .fm-toggle td:first-child { cursor: pointer; user-select: none; }
+.fm-ledger .fm-toggle:hover td { background: var(--hover); }
+.fm-ledger .fm-group-hidden { display: none; }
+
+/* ── Info banner ─────────────────────────────────────────────────────── */
+.info-banner {
+  font-size: .75rem; color: var(--text-secondary); padding: .5rem .75rem;
+  border-left: 3px solid var(--navy); background: var(--navy-light); margin-bottom: 1rem;
+}
+
+/* ── Export button ───────────────────────────────────────────────────── */
+.export-btn {
+  font-size: .65rem; color: var(--navy); cursor: pointer; background: none;
+  border: 1px solid var(--border); padding: .2rem .5rem; font-family: inherit;
+  letter-spacing: .03em; text-transform: uppercase; margin-left: auto;
+}
+.export-btn:hover { background: var(--navy-light); }
+.wb-section-row { display: flex; align-items: center; gap: .5rem; }
+
+/* ── Assumptions panel layout ───────────────────────────────────────── */
+.assumptions-layout { display: grid; grid-template-columns: 340px 1fr; gap: 1rem; }
+@media (max-width: 1000px) { .assumptions-layout { grid-template-columns: 1fr; } }
+.assumptions-panel { max-height: calc(100vh - 140px); overflow-y: auto; }
+.assumption-group-title {
+  font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em;
+  color: var(--navy); margin: .75rem 0 .25rem; padding: .25rem 0; border-bottom: 1px solid var(--border);
+}
+.assumption-group-title:first-child { margin-top: 0; }
+.assumption-row {
+  display: grid; grid-template-columns: 1fr auto; gap: .25rem; align-items: center;
+  padding: .2rem 0; font-size: .75rem;
+}
+.assumption-row label { color: var(--text-secondary); font-size: .72rem; }
+.assumption-row .ctrl { display: flex; align-items: center; gap: .5rem; }
+.assumption-row input[type=range] { width: 110px; accent-color: var(--navy); height: 3px; }
+.assumption-row .val {
+  font-family: 'IBM Plex Mono', monospace; font-size: .72rem; font-weight: 500;
+  min-width: 3.5rem; text-align: right;
+}
+.pricing-read-only { font-size: .68rem; color: var(--muted); margin: .375rem 0; }
+.pricing-read-only .pkg { display: flex; justify-content: space-between; padding: .15rem 0; border-bottom: 1px dotted var(--border); }
+
+/* ── Projection P&L table (scrollable) ─────────────────────────────── */
+.proj-pl-wrap { overflow-x: auto; border: 1px solid var(--border); background: var(--white); max-height: 450px; overflow-y: auto; }
+.proj-pl { border-collapse: collapse; width: max-content; min-width: 100%; font-size: .7rem; font-family: 'IBM Plex Mono', monospace; }
+.proj-pl th, .proj-pl td { padding: .25rem .5rem; white-space: nowrap; text-align: right; border-bottom: 1px solid var(--border); }
+.proj-pl th { font-family: 'IBM Plex Sans', sans-serif; font-size: .62rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); position: sticky; top: 0; background: var(--white); z-index: 2; }
+.proj-pl td:first-child, .proj-pl th:first-child { text-align: left; position: sticky; left: 0; background: var(--white); z-index: 3; border-right: 2px solid var(--border-strong); min-width: 140px; font-family: 'IBM Plex Sans', sans-serif; }
+.proj-pl th:first-child { z-index: 4; }
+.proj-pl .actual-col { background: var(--white); }
+.proj-pl .proj-col { background: #fafaf9; font-style: italic; }
+.proj-pl .proj-col:first-child { background: var(--white); font-style: normal; }
+.proj-pl .row-total td { font-weight: 600; border-top: 1px solid var(--border-strong); }
+.proj-pl .row-section td { font-weight: 600; color: var(--navy); font-size: .65rem; text-transform: uppercase; font-family: 'IBM Plex Sans', sans-serif; }
+.proj-pl .row-indent td:first-child { padding-left: 1rem; color: var(--text-secondary); }
+.proj-pl .row-pct td { font-size: .62rem; color: var(--muted); font-style: italic; }
+
+/* ── Key metrics strip (below chart) ───────────────────────────────── */
+.key-metrics { display: flex; gap: 0; border: 1px solid var(--border); background: var(--white); margin-bottom: 1rem; }
+.key-metric {
+  flex: 1; padding: .5rem .625rem; border-right: 1px solid var(--border); text-align: center;
+}
+.key-metric:last-child { border-right: none; }
+.key-metric .km-label { font-size: .6rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.key-metric .km-value { font-family: 'IBM Plex Mono', monospace; font-size: .95rem; font-weight: 500; }
+
+/* ── Tornado chart ──────────────────────────────────────────────────── */
+.tornado-bar { display: flex; align-items: center; margin: .25rem 0; font-size: .72rem; }
+.tornado-label { width: 180px; text-align: right; padding-right: .5rem; color: var(--text-secondary); flex-shrink: 0; }
+.tornado-track { flex: 1; display: flex; align-items: center; position: relative; height: 22px; }
+.tornado-neg { height: 100%; background: var(--negative); opacity: .7; position: absolute; right: 50%; }
+.tornado-pos { height: 100%; background: var(--positive); opacity: .7; position: absolute; left: 50%; }
+.tornado-value { font-family: 'IBM Plex Mono', monospace; font-size: .65rem; width: 70px; flex-shrink: 0; }
+.tornado-value.tv-left { text-align: right; padding-right: .25rem; }
+.tornado-value.tv-right { text-align: left; padding-left: .25rem; }
+</style>
+
+<script>
+const COGS_DATA = {};
+</script>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo, useCallback } = React;
+const D = COGS_DATA;
+
+/* ── Formatters ──────────────────────────────────────────────────────── */
+const fmt = v => v == null ? '\u2014' : v.toLocaleString('en-US', {maximumFractionDigits: 0});
+const fmtUSD = v => v == null ? '\u2014' : '$' + v.toLocaleString('en-US', {maximumFractionDigits: 0});
+const fmtUSD2 = v => v == null ? '\u2014' : '$' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const fmtUSD4 = v => v == null ? '\u2014' : '$' + v.toLocaleString('en-US', {minimumFractionDigits: 4, maximumFractionDigits: 4});
+const fmtPct = v => v == null ? '\u2014' : (v * 100).toFixed(1) + '%';
+const fmtPctRaw = v => v == null ? '\u2014' : v.toFixed(1) + '%';
+
+const marginClass = pct => pct >= 60 ? 'pos' : pct >= 40 ? 'caut' : 'neg';
+const marginColor = pct => pct >= 60 ? 'var(--positive)' : pct >= 40 ? 'var(--caution)' : 'var(--negative)';
+const deltaClass = v => v > 0 ? 'pos' : v < 0 ? 'neg' : 'flat-c';
+
+/* ── CSV Export utilities ───────────────────────────────────────────── */
+function exportCSV(rows, labels, visStart, filename) {
+  const hdr = ['', ...labels.slice(visStart)];
+  const lines = [hdr.join(',')];
+  for (const row of rows) {
+    if (row.style === 'fm-section-header' && row.fmt) continue;
+    const label = (row.group ? '  ' : '') + row.label.replace(/,/g, '');
+    const isPct = row.style === 'fm-pct-row';
+    const vals = row.data.slice(visStart).map(v =>
+      v == null ? '' : isPct ? v.toFixed(4) : v.toFixed(2)
+    );
+    lines.push(['"' + (label + (isPct ? ' (%)' : '')) + '"', ...vals].join(','));
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportAllCSV(sections, labels, visStart, filename) {
+  const hdr = ['', ...labels.slice(visStart)];
+  const lines = [hdr.join(',')];
+  for (const sec of sections) {
+    lines.push('');
+    lines.push('"' + sec.title + '"');
+    for (const row of sec.rows) {
+      if (row.style === 'fm-section-header' && row.fmt) continue;
+      const label = (row.group ? '  ' : '') + row.label.replace(/,/g, '');
+      const isPct = row.style === 'fm-pct-row';
+      const vals = row.data.slice(visStart).map(v =>
+        v == null ? '' : isPct ? v.toFixed(4) : v.toFixed(2)
+      );
+      lines.push(['"' + (label + (isPct ? ' (%)' : '')) + '"', ...vals].join(','));
+    }
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ── Chart global defaults ───────────────────────────────────────────── */
+Chart.defaults.font.family = "'IBM Plex Sans', sans-serif";
+Chart.defaults.font.size = 11;
+Chart.defaults.color = '#78716c';
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.boxWidth = 6;
+Chart.defaults.plugins.legend.labels.padding = 12;
+Chart.defaults.plugins.legend.position = 'bottom';
+Chart.defaults.elements.bar.borderRadius = 0;
+Chart.defaults.elements.line.borderWidth = 1.5;
+Chart.defaults.elements.point.radius = 1.5;
+Chart.defaults.elements.point.hoverRadius = 4;
+
+/* Muted institutional palette for charts */
+const C = {
+  navy: '#1e3a5f', navyA: 'rgba(30,58,95,.65)',
+  slate: '#475569', slateA: 'rgba(71,85,105,.55)',
+  stone: '#78716c', stoneA: 'rgba(120,113,108,.40)',
+  steel: '#94a3b8', steelA: 'rgba(148,163,184,.35)',
+  teal: '#115e59', tealA: 'rgba(17,94,89,.55)',
+  green: '#166534', red: '#991b1b', amber: '#92400e',
+};
+
+/* ── Projection split line — reusable annotation for any time-series chart ── */
+const ci = D.current_month_idx;
+const projSplitAnnotation = D.is_projected ? {
+  projLine: {
+    type: 'line',
+    xMin: ci + 0.5, xMax: ci + 0.5,
+    borderColor: '#a8a29e', borderDash: [6, 3], borderWidth: 1.5,
+    label: {
+      display: true, content: 'Projected \u2192', position: 'start',
+      backgroundColor: 'transparent', color: '#a8a29e',
+      font: { size: 9, style: 'italic' },
+    }
+  }
+} : {};
+
+/* ── Chart.js helpers ────────────────────────────────────────────────── */
+function useChart(ref, configFn, deps) {
+  const chartRef = useRef(null);
+  useEffect(() => {
+    if (!ref.current) return;
+    if (chartRef.current) chartRef.current.destroy();
+    chartRef.current = new Chart(ref.current.getContext('2d'), configFn());
+    return () => { if (chartRef.current) chartRef.current.destroy(); };
+  }, deps);
+}
+
+/* ── Compact KPI cell ────────────────────────────────────────────────── */
+function KPI({ label, value, delta, deltaLabel, sub, className }) {
+  return (
+    <div className="kpi-cell">
+      <div className="kpi-label">{label}</div>
+      <div className={`kpi-value ${className || ''}`}>{value}</div>
+      {delta != null && (
+        <div className={`kpi-delta ${deltaClass(delta)}`}>
+          {delta > 0 ? '+' : ''}{delta.toFixed(1)}{deltaLabel || '% MoM'}
+        </div>
+      )}
+      {sub && <div className="kpi-sub">{sub}</div>}
+    </div>
+  );
+}
+
+/* ── Metric line ─────────────────────────────────────────────────────── */
+function M({ label, value, delta, total, indent }) {
+  return (
+    <div className={`metric-row${total ? ' total' : ''}`}>
+      <span className="label" style={indent ? {paddingLeft: indent * 12} : undefined}>{label}</span>
+      <span>
+        <span className="value">{value}</span>
+        {delta != null && <span className={`delta ${deltaClass(delta)}`}>({delta > 0 ? '+' : ''}{delta.toFixed(1)}%)</span>}
+      </span>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SHARED: Unit Cost Breakdown (Stacked Bar)
+   ═══════════════════════════════════════════════════════════════════════ */
+function UnitCostTrends({ channel }) {
+  const ci = D.current_month_idx;
+  const labels = D.labels;
+  const chartRef = useRef(null);
+
+  /* ── Build channel-specific stacked bar data ─────────────────── */
+  const channelData = useMemo(() => {
+    if (channel === 'voice') {
+      const v = D.voice_detail;
+      const N = labels.length;
+      const uc = v.unit_costs;
+      const openaiActual = v.openai_per_call || [];
+      // For each month: use actual OpenAI cost if available, else modeled
+      const llmData = labels.map((_, i) => (openaiActual[i] && openaiActual[i] > 0) ? openaiActual[i] : uc.llm);
+      const llmIsActual = labels.map((_, i) => !!(openaiActual[i] && openaiActual[i] > 0));
+      return {
+        unitLabel: 'Call',
+        sectionTitle: 'Unit Cost Breakdown per Call',
+        volume: v.actual_calls,
+        revPerUnit: v.rev_per_call,
+        totalCogs: v.cost_per_call,
+        layers: [
+          { label: 'Twilio Transport',  data: new Array(N).fill(uc.twilio),      color: C.stone },
+          { label: 'Deepgram STT',      data: new Array(N).fill(uc.stt || 0),    color: C.steel },
+          { label: 'Cartesia TTS',      data: new Array(N).fill(uc.tts || 0),    color: C.teal },
+          { label: 'Platform AI',       data: new Array(N).fill(uc.platform_ai || 0), color: C.slate },
+          { label: 'OpenAI LLM',        data: llmData,                            color: C.navy },
+          { label: 'Vapi Platform',     data: new Array(N).fill(uc.vapi),         color: C.green },
+        ],
+        llmIsActual,
+        refLines: [],
+        ledgerCols: ['Month', 'Calls', 'Vapi', 'TTS', 'STT', 'Plat AI', 'LLM', 'Twilio', 'Total', 'Rev', 'Margin'],
+        ledgerRow: (i) => {
+          const vol = v.actual_calls[i] || 0;
+          if (vol === 0 && D.is_projected[i]) return null;
+          const llm = llmData[i] || 0;
+          const total = uc.twilio + (uc.stt || 0) + (uc.tts || 0) + (uc.platform_ai || 0) + llm + uc.vapi;
+          const rev = (v.rev_per_call || [])[i] || 0;
+          const margin = rev > 0 ? (rev - total) / rev * 100 : null;
+          return {
+            i, label: labels[i], vol,
+            cells: [uc.vapi, uc.tts || 0, uc.stt || 0, uc.platform_ai || 0, llm, uc.twilio, total, rev],
+            margin, isProjected: D.is_projected[i],
+            llmActual: llmIsActual[i],
+          };
+        },
+      };
+    }
+    if (channel === 'sms') {
+      const s = D.sms_detail;
+      const N = labels.length;
+      const twilioHalf = s.twilio_half_roundtrip || 0.0108;
+      const a2p = s.a2p_per_segment || 0.0025;
+      const llmArr = s.llm_per_ai_msg || [];
+      return {
+        unitLabel: 'AI Message',
+        sectionTitle: 'Unit Cost Breakdown per AI Message',
+        volume: s.ai_msgs,
+        revPerUnit: s.revenue.map((r, i) => s.conversations[i] > 0 ? r / s.conversations[i] : 0),
+        totalCogs: s.cogs_per_ai_msg,
+        layers: [
+          { label: 'Twilio (half-RT)',  data: new Array(N).fill(twilioHalf), color: C.teal },
+          { label: 'A2P Carrier',       data: new Array(N).fill(a2p),        color: C.stone },
+          { label: 'LLM',              data: llmArr.map(v => v || 0),        color: C.navy },
+        ],
+        llmIsActual: llmArr.map(v => v > 0),
+        refLines: [
+          { label: 'User Msg Cost',      value: s.user_msg_cost || 0.0133, color: C.steel, dash: [4, 2] },
+          { label: 'Broadcast Msg Cost',  value: s.bcast_msg_cost || 0.0133, color: C.amber, dash: [4, 2] },
+        ],
+        ledgerCols: ['Month', 'AI Msgs', 'Twilio', 'A2P', 'LLM', 'Total AI', 'User Msg', 'Bcast Msg'],
+        ledgerRow: (i) => {
+          const vol = (s.ai_msgs || [])[i] || 0;
+          if (vol === 0 && D.is_projected[i]) return null;
+          const llm = (llmArr[i] || 0);
+          const totalAi = twilioHalf + a2p + llm;
+          const userMsg = s.user_msg_cost || 0.0133;
+          const bcastMsg = s.bcast_msg_cost || 0.0133;
+          return {
+            i, label: labels[i], vol,
+            cells: [twilioHalf, a2p, llm, totalAi, userMsg, bcastMsg],
+            margin: null, isProjected: D.is_projected[i],
+            llmActual: llm > 0,
+          };
+        },
+      };
+    }
+    // webchat
+    const w = D.webchat_detail;
+    const N = labels.length;
+    const uc = w.unit_costs;
+    const actualCps = w.actuals ? w.actuals.cost_per_session : [];
+    const llmData = labels.map((_, i) => (actualCps[i] != null && actualCps[i] > 0) ? actualCps[i] - uc.platform : uc.llm);
+    const llmIsActual = labels.map((_, i) => !!(actualCps[i] != null && actualCps[i] > 0));
+    const launchIdx = w.launch_month_idx || 0;
+    return {
+      unitLabel: 'Session',
+      sectionTitle: 'Unit Cost Breakdown per Session',
+      volume: w.actuals ? w.actuals.sessions : w.sessions,
+      revPerUnit: w.rev_per_session,
+      totalCogs: w.cogs_per_session,
+      layers: [
+        { label: 'Platform',  data: new Array(N).fill(uc.platform), color: C.steel },
+        { label: 'LLM',       data: llmData,                        color: C.navy },
+      ],
+      llmIsActual,
+      refLines: [],
+      launchIdx,
+      ledgerCols: ['Month', 'Sessions', 'Platform', 'LLM', 'Total', 'Rev', 'Margin'],
+      ledgerRow: (i) => {
+        const vol = (w.actuals ? w.actuals.sessions : w.sessions)[i] || 0;
+        if (vol === 0 && i < launchIdx) return null;
+        const llm = llmData[i] || 0;
+        const total = uc.platform + llm;
+        const rev = (w.rev_per_session || [])[i] || 0;
+        const margin = rev > 0 ? (rev - total) / rev * 100 : null;
+        return {
+          i, label: labels[i], vol,
+          cells: [uc.platform, llm, total, rev],
+          margin, isProjected: D.is_projected[i],
+          llmActual: llmIsActual[i],
+          isPreAi: i < launchIdx,
+        };
+      },
+    };
+  }, [channel]);
+
+  /* ── Chart ─────────────────────────────────────────────────── */
+  useChart(chartRef, () => {
+    const datasets = channelData.layers.map(layer => ({
+      label: layer.label,
+      data: layer.data,
+      backgroundColor: layer.color + '88',
+      borderColor: layer.color,
+      borderWidth: 1,
+      stack: 'cogs',
+    }));
+    // Add reference lines (SMS only)
+    channelData.refLines.forEach(ref => {
+      datasets.push({
+        label: ref.label,
+        data: new Array(labels.length).fill(ref.value),
+        type: 'line',
+        borderColor: ref.color,
+        backgroundColor: 'transparent',
+        borderWidth: 1.5,
+        borderDash: ref.dash,
+        pointRadius: 0,
+        tension: 0,
+      });
+    });
+    return {
+      type: 'bar',
+      data: { labels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          annotation: { annotations: { ...projSplitAnnotation } },
+          tooltip: {
+            mode: 'index', intersect: false,
+            callbacks: {
+              label: ctx => {
+                const val = ctx.raw;
+                return `${ctx.dataset.label}: $${val != null ? val.toFixed(4) : '0.0000'}`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, ticks: { callback: v => '$' + v.toFixed(3) }, grid: { color: '#f0f0f0' } },
+        },
+      },
+    };
+  }, [channelData]);
+
+  /* ── Build ledger rows ───────────────────────────────────────── */
+  const ledgerRows = useMemo(() => {
+    const rows = [];
+    for (let i = 0; i < labels.length; i++) {
+      const r = channelData.ledgerRow(i);
+      if (r) rows.push(r);
+    }
+    return rows;
+  }, [channelData]);
+
+  return (
+    <div>
+      <div className="wb-section">{channelData.sectionTitle}</div>
+      <div className="panel">
+        <div className="panel-title">{channelData.sectionTitle}</div>
+        <div className="chart-wrap" style={{height: '320px'}}><canvas ref={chartRef} /></div>
+      </div>
+      <div className="panel" style={{marginTop: '1rem', overflow: 'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              {channelData.ledgerCols.map(col => (
+                <th key={col} className={col === 'Month' ? 'l' : 'r'}>{col}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {ledgerRows.map(r => (
+              <tr key={r.i} style={r.isProjected ? {fontStyle: 'italic'} : undefined}>
+                <td className="l">
+                  {r.label}
+                  {r.isPreAi && <span style={{fontSize: '.6rem', color: 'var(--faint)', marginLeft: '.375rem'}}>Pre-AI</span>}
+                </td>
+                <td className="r">{r.vol > 0 ? fmt(r.vol) : '\u2014'}</td>
+                {r.cells.map((c, ci) => (
+                  <td key={ci} className="r" style={ci === r.cells.length - 3 ? {fontWeight: 500} : undefined}>
+                    {c != null && c > 0 ? fmtUSD4(c) : '\u2014'}
+                  </td>
+                ))}
+                {r.margin !== undefined && r.margin !== null ? (
+                  <td className={`r ${marginClass(r.margin)}`}>{r.margin.toFixed(1)}%</td>
+                ) : r.margin === null && channelData.ledgerCols.includes('Margin') ? (
+                  <td className="r">{'\u2014'}</td>
+                ) : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="footnote">
+        COGS components stacked per {channelData.unitLabel.toLowerCase()}.
+        {channel === 'voice' && ' LLM uses actual OpenAI billing where available, modeled ($' + (D.voice_detail.unit_costs.llm?.toFixed(4) || '0.0500') + '/call) otherwise.'}
+        {channel === 'sms' && ' Dashed lines show fixed User Msg and Broadcast Msg costs (no LLM component).'}
+        {channel === 'webchat' && ' LLM uses actual cost from Supabase where available, modeled otherwise.'}
+      </div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 1: Executive Summary
+   ═══════════════════════════════════════════════════════════════════════ */
+function ExecSummary() {
+  const s = D.summary;
+  const m = D.monthly;
+  const labels = D.labels;
+  const ci = D.current_month_idx;
+
+  const plRef = useRef(null);
+
+  useChart(plRef, () => ({
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Voice', data: m.voice_revenue, backgroundColor: C.navyA, stack: 'rev', order: 3 },
+        { label: 'SMS', data: m.sms_revenue, backgroundColor: C.tealA, stack: 'rev', order: 3 },
+        { label: 'Webchat (Free)', data: m.webchat_revenue, backgroundColor: C.steelA, stack: 'rev', order: 3 },
+        { label: 'Total COGS', data: m.total_cogs, type: 'line', borderColor: C.red, backgroundColor: 'transparent', borderDash: [4,2], tension: .3, yAxisID: 'y', order: 1 },
+        { label: 'Gross Margin %', data: m.gross_margin_pct, type: 'line', borderColor: C.green, backgroundColor: 'transparent', tension: .3, yAxisID: 'y1', order: 0 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } },
+        y1: { position: 'right', min: 0, max: 1, ticks: { callback: v => (v*100).toFixed(0) + '%' }, grid: { drawOnChartArea: false } }
+      }
+    }
+  }), []);
+
+  const grossMargin = s.total_revenue - s.total_direct_cogs;
+
+  return (
+    <div>
+      <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+        <KPI label="Total Revenue" value={fmtUSD(s.total_revenue)} delta={s.total_revenue_delta} sub={`${s.live_voice_logos} Voice + ${s.live_sms_logos} SMS`} />
+        <KPI label="Direct COGS" value={fmtUSD(s.total_direct_cogs)} delta={s.total_cogs_delta} />
+        <KPI label="Gross Margin" value={fmtUSD(grossMargin)} className={marginClass(s.gross_margin_pct)} />
+        <KPI label="Gross Margin %" value={fmtPctRaw(s.gross_margin_pct)} delta={s.gross_margin_delta} deltaLabel=" pp" className={marginClass(s.gross_margin_pct)} />
+        <KPI label="LLM Actual $/Call" value={fmtUSD4(s.llm_actual_per_call)} sub={`Est: ${fmtUSD4(D.voice_detail.unit_costs.llm)}`} />
+        <KPI label="Fully Loaded $/Int" value={fmtUSD4(s.blended_fully_loaded)} delta={s.blended_loaded_delta} />
+        <KPI label="CX $/Interaction" value={fmtUSD2(s.cx_cost_per_interaction)} sub="Target: $2.50" />
+        <KPI label="NRR %" value={fmtPctRaw(s.nrr_pct)} className={s.nrr_pct >= 100 ? 'pos' : 'neg'} sub={`${fmtUSD(s.ending_mrr)} MRR`} />
+      </div>
+
+      <div className="grid gc2">
+        <div className="panel">
+          <div className="panel-title">Monthly P&L ({labels[0]} \u2013 {labels[labels.length-1]})</div>
+          <div className="chart-wrap" style={{height: '320px'}}><canvas ref={plRef} /></div>
+        </div>
+        <div>
+          <div className="panel">
+            <div className="panel-title">Current Period Detail ({labels[ci]})</div>
+            <M label="Voice Revenue" value={fmtUSD(s.voice_revenue)} />
+            <M label="SMS Revenue" value={fmtUSD(s.sms_revenue)} />
+            <M label="Webchat (Free)" value={fmtUSD(s.webchat_revenue)} />
+            <M label="Total Revenue" value={fmtUSD(s.total_revenue)} total />
+            <div style={{height: '.5rem'}} />
+            <M label="Voice COGS" value={fmtUSD(D.monthly.voice_cogs[ci])} />
+            <M label="SMS COGS" value={fmtUSD(D.monthly.sms_cogs[ci])} />
+            <M label="Webchat COGS" value={fmtUSD(D.monthly.webchat_cogs[ci])} />
+            <M label="Total Direct COGS" value={fmtUSD(s.total_direct_cogs)} total />
+            <div style={{height: '.5rem'}} />
+            <M label="Gross Margin" value={fmtUSD(grossMargin)} />
+            <M label="Gross Margin %" value={fmtPctRaw(s.gross_margin_pct)} total />
+            <div style={{height: '.5rem'}} />
+            <M label="CX Cost" value={fmtUSD(D.cx.total_cost[ci])} />
+            <M label="Net Margin" value={fmtUSD(grossMargin - D.cx.total_cost[ci])} total />
+          </div>
+          <div className="panel" style={{marginTop: '1rem'}}>
+            <div className="panel-title">Channel Mix</div>
+            <M label="Voice" value={fmtPctRaw(s.total_revenue > 0 ? s.voice_revenue / s.total_revenue * 100 : 0)} />
+            <M label="SMS" value={fmtPctRaw(s.total_revenue > 0 ? s.sms_revenue / s.total_revenue * 100 : 0)} />
+            <M label="Webchat" value={fmtPctRaw(s.total_revenue > 0 ? s.webchat_revenue / s.total_revenue * 100 : 0)} />
+          </div>
+        </div>
+      </div>
+      <div className="wb-section">Monthly Revenue Ledger</div>
+      <div className="panel" style={{overflow:'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Month</th><th className="r">Voice Rev</th><th className="r">SMS Rev</th><th className="r">Webchat Rev</th>
+              <th className="r">Total Rev</th><th className="r">Total COGS</th><th className="r">Gross Margin</th><th className="r">Margin %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((lbl, i) => {
+              if (i > ci) return null;
+              const rev = m.total_revenue[i]; const cogs = m.total_cogs[i]; const gm = rev - cogs;
+              const pct = rev > 0 ? gm / rev * 100 : 0;
+              return (
+                <tr key={i} style={D.is_projected[i] ? {fontStyle:'italic'} : undefined}>
+                  <td className="l">{lbl}</td>
+                  <td className="r">{fmtUSD(m.voice_revenue[i])}</td>
+                  <td className="r">{fmtUSD(m.sms_revenue[i])}</td>
+                  <td className="r">{fmtUSD(m.webchat_revenue[i])}</td>
+                  <td className="r" style={{fontWeight:500}}>{fmtUSD(rev)}</td>
+                  <td className="r">{fmtUSD(cogs)}</td>
+                  <td className="r">{fmtUSD(gm)}</td>
+                  <td className={`r ${marginClass(pct)}`}>{pct.toFixed(1)}%</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="footnote">Source: unified-financial-config.json, actual_monthly_volumes.json (Supabase). Actuals through {labels[ci]}; forward months are projected.</div>
+
+      {D.mrr_waterfall && D.mrr_waterfall.length > 1 && (
+        <>
+          <div className="wb-section" style={{marginTop:'1.5rem'}}>MRR Waterfall</div>
+          <div className="panel" style={{overflow:'auto', padding: 0}}>
+            <table className="ledger">
+              <thead>
+                <tr>
+                  <th>Month</th><th className="r">Starting</th><th className="r" style={{color:'var(--green)'}}>+New</th>
+                  <th className="r" style={{color:'var(--green)'}}>+Expansion</th><th className="r" style={{color:'var(--red)'}}>-Contraction</th>
+                  <th className="r" style={{color:'var(--red)'}}>-Churn</th><th className="r">Ending</th><th className="r">NRR %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {D.mrr_waterfall.map((w, i) => (
+                  <tr key={w.month}>
+                    <td className="l">{D.labels[i] || w.month}</td>
+                    <td className="r">{fmtUSD(w.starting)}</td>
+                    <td className="r" style={{color:'var(--green)'}}>{w.new > 0 ? '+' + fmtUSD(w.new) : '\u2014'}</td>
+                    <td className="r" style={{color:'var(--green)'}}>{w.expansion > 0 ? '+' + fmtUSD(w.expansion) : '\u2014'}</td>
+                    <td className="r" style={{color:'var(--red)'}}>{w.contraction > 0 ? '-' + fmtUSD(w.contraction) : '\u2014'}</td>
+                    <td className="r" style={{color:'var(--red)'}}>{w.churn > 0 ? '-' + fmtUSD(w.churn) : '\u2014'}</td>
+                    <td className="r" style={{fontWeight:500}}>{fmtUSD(w.ending)}</td>
+                    <td className={`r ${w.nrr >= 100 ? 'pos' : 'neg'}`}>{w.nrr.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="footnote">NRR = (Starting + Expansion - Contraction - Churn) / Starting. Values &gt;100% indicate net revenue expansion from existing customers.</div>
+        </>
+      )}
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 2: Voice Deep Dive
+   ═══════════════════════════════════════════════════════════════════════ */
+function VoiceDeepDive() {
+  const v = D.voice_detail;
+  const labels = D.labels;
+  const ci = D.current_month_idx;
+  const cogsRef = useRef(null);
+  const unitRef = useRef(null);
+
+  useChart(cogsRef, () => ({
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'VAPI Platform', data: v.cogs_vapi, backgroundColor: C.navyA, stack: 's' },
+        { label: 'OpenAI LLM', data: v.cogs_llm, backgroundColor: C.slateA, stack: 's' },
+        { label: 'Twilio', data: v.cogs_twilio, backgroundColor: C.tealA, stack: 's' },
+        { label: 'STT+TTS+Platform', data: v.cogs_infra, backgroundColor: C.steelA, stack: 's' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: { x: { grid: { display: false } }, y: { stacked: true, ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  useChart(unitRef, () => ({
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Revenue / Call', data: v.rev_per_call, borderColor: C.green, backgroundColor: 'transparent', tension: .3 },
+        { label: 'COGS / Call', data: v.cost_per_call, borderColor: C.red, backgroundColor: 'transparent', tension: .3 },
+        { label: 'Fully Loaded / Call', data: v.fully_loaded_per_call, borderColor: C.amber, backgroundColor: 'transparent', borderDash: [4,2], tension: .3 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => '$' + v.toFixed(2) }, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  return (
+    <div>
+      <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+        <KPI label="Actual Calls" value={fmt(v.actual_calls[ci])} sub={`${v.live_logos[ci]} logos`} />
+        <KPI label="Contracted" value={fmt(v.contracted_calls[ci])} />
+        <KPI label="Overage" value={fmt(v.overage_calls[ci])} sub={fmtPct(v.overage_calls[ci] / (v.contracted_calls[ci] || 1))} />
+        <KPI label="Voice Revenue" value={fmtUSD(v.total_revenue[ci])} />
+        <KPI label="Voice COGS" value={fmtUSD(v.total_cogs[ci])} />
+        <KPI label="Contrib Margin" value={fmtPct(v.contrib_margin_pct[ci])} className={marginClass(v.contrib_margin_pct[ci] * 100)} />
+      </div>
+
+      <div className="wb-section">COGS Composition</div>
+      <div className="grid gc2">
+        <div className="panel">
+          <div className="panel-title">Voice COGS by Component</div>
+          <div className="chart-wrap" style={{height:'280px'}}><canvas ref={cogsRef} /></div>
+        </div>
+        <div className="panel">
+          <div className="panel-title">Unit Cost Card</div>
+          <M label="VAPI Platform" value={fmtUSD4(v.unit_costs.vapi)} />
+          <M label="OpenAI LLM" value={fmtUSD4(v.unit_costs.llm)} />
+          <M label="Deepgram STT + Cartesia TTS + Platform AI" value={fmtUSD4(v.unit_costs.infra)} />
+          <M label="Twilio Transport" value={fmtUSD4(v.unit_costs.twilio)} />
+          <M label="Total Estimated CPC" value={fmtUSD4(v.unit_costs.total)} total />
+          <div style={{height: '.5rem'}} />
+          <M label="Actual Total COGS/Call" value={fmtUSD4(v.cost_per_call[ci])} />
+          <M label="Revenue/Call" value={fmtUSD2(v.rev_per_call[ci])} />
+          <M label="Fully Loaded/Call (w/ CX)" value={fmtUSD4(v.fully_loaded_per_call[ci])} total />
+        </div>
+      </div>
+
+      <div className="wb-section">Per-Call Unit Economics</div>
+      <div className="panel">
+        <div className="chart-wrap" style={{height:'260px'}}><canvas ref={unitRef} /></div>
+      </div>
+
+      <div className="wb-section">Voice Monthly Ledger</div>
+      <div className="panel" style={{overflow:'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Month</th><th className="r">Calls</th><th className="r">Revenue</th><th className="r">COGS</th>
+              <th className="r">CPC</th><th className="r">Margin $</th><th className="r">Margin %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((lbl, i) => {
+              if (i > ci || !v.actual_calls[i]) return null;
+              const rev = v.total_revenue[i]; const cogs = v.total_cogs[i]; const margin = rev - cogs;
+              const pct = rev > 0 ? margin / rev * 100 : 0;
+              return (
+                <tr key={i} style={D.is_projected[i] ? {fontStyle:'italic'} : undefined}>
+                  <td className="l">{lbl}</td>
+                  <td className="r">{fmt(v.actual_calls[i])}</td>
+                  <td className="r">{fmtUSD(rev)}</td>
+                  <td className="r">{fmtUSD(cogs)}</td>
+                  <td className="r">{fmtUSD4(v.cost_per_call[i])}</td>
+                  <td className="r">{fmtUSD(margin)}</td>
+                  <td className={`r ${marginClass(pct)}`}>{pct.toFixed(1)}%</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <UnitCostTrends channel="voice" />
+
+      <div className="footnote">Source: unified-financial-config.json, actual_monthly_volumes.json (Supabase). LLM actuals from OpenAI billing (monthly) substituted where available.</div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 3: SMS Deep Dive
+   ═══════════════════════════════════════════════════════════════════════ */
+function SMSDeepDive() {
+  const s = D.sms_detail;
+  const labels = D.labels;
+  const ci = D.current_month_idx;
+  const ramp = s.ramp || {};
+  const hasRamp = ramp.scenario && ramp.scenario !== 'none';
+  const volRef = useRef(null);
+  const cogsRef = useRef(null);
+  const rampRef = useRef(null);
+
+  // ── Customer Ramp chart ──────────────────────────────────────────────
+  useChart(rampRef, () => {
+    if (!hasRamp) return null;
+    // Build milestone annotation lines
+    const milestoneAnnotations = {};
+    const milestones = ramp.milestones || {};
+    Object.entries(milestones).forEach(([mk, count]) => {
+      const idx = D.keys.indexOf(mk);
+      if (idx < 0) return;
+      milestoneAnnotations['ms_' + mk] = {
+        type: 'point', xValue: labels[idx], yValue: count,
+        backgroundColor: '#1e3a5f', borderColor: '#fff', borderWidth: 2, radius: 6,
+      };
+      milestoneAnnotations['ms_label_' + mk] = {
+        type: 'label', xValue: labels[idx], yValue: count,
+        content: [count.toString()], color: '#1e3a5f', font: { size: 11, weight: 'bold' },
+        position: { y: 'start' }, yAdjust: -14,
+      };
+    });
+    return {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'SMS Customers',
+          data: s.active_clients,
+          borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.12)',
+          fill: true, tension: 0.3, pointRadius: 2, pointHoverRadius: 5,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          annotation: {
+            annotations: {
+              ...projSplitAnnotation,
+              ...milestoneAnnotations,
+              q2: { type: 'line', xMin: labels[D.keys.indexOf('2026-06')] || undefined, xMax: labels[D.keys.indexOf('2026-06')] || undefined, borderColor: '#1e40af', borderWidth: 1.5, borderDash: [4,3], label: { content: 'Q2 Target: 60', display: true, position: 'start', backgroundColor: '#1e40af', color: '#fff', font: { size: 10 } } },
+              q3: { type: 'line', xMin: labels[D.keys.indexOf('2026-09')] || undefined, xMax: labels[D.keys.indexOf('2026-09')] || undefined, borderColor: '#7c3aed', borderWidth: 1.5, borderDash: [4,3], label: { content: 'Q3 Target: 150', display: true, position: 'start', backgroundColor: '#7c3aed', color: '#fff', font: { size: 10 } } },
+            }
+          }
+        },
+        scales: {
+          x: { grid: { display: false } },
+          y: { beginAtZero: true, grid: { color: '#f0f0f0' }, title: { display: true, text: 'Customers' } }
+        }
+      }
+    };
+  }, []);
+
+  useChart(volRef, () => ({
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Two-Way Convos', data: s.conversations, backgroundColor: C.tealA, stack: 's' },
+        { label: 'Broadcast Recipients', data: s.bcast_recipients, backgroundColor: C.steelA, stack: 's' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: { x: { grid: { display: false } }, y: { stacked: true, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  useChart(cogsRef, () => ({
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Two-Way Variable', data: s.cogs_twoway_var, backgroundColor: C.tealA, stack: 's' },
+        { label: 'Broadcast Variable', data: s.cogs_bcast_var, backgroundColor: C.slateA, stack: 's' },
+        { label: 'A2P Carrier', data: s.cogs_a2p, backgroundColor: C.stoneA, stack: 's' },
+        { label: 'Fixed', data: s.cogs_fixed, backgroundColor: C.steelA, stack: 's' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: { x: { grid: { display: false } }, y: { stacked: true, ticks: { callback: v => '$' + v.toFixed(0) }, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  // Per-message-type COGS for current month
+  const userMsgCogs = s.cogs_per_user_msg ? s.cogs_per_user_msg[ci] : 0.0133;
+  const aiMsgCogs = s.cogs_per_ai_msg ? s.cogs_per_ai_msg[ci] : 0.0133;
+  const bcastMsgCogs = s.cogs_per_bcast_msg ? s.cogs_per_bcast_msg[ci] : 0.0133;
+  const llmPerAi = s.llm_per_ai_msg ? s.llm_per_ai_msg[ci] : 0;
+  const fixedPerClient = 10.15;
+
+  const userTotal = s.user_msgs[ci] * userMsgCogs;
+  const aiTotal = s.ai_msgs[ci] * aiMsgCogs;
+  const bcastTotal = s.bcast_recipients[ci] * bcastMsgCogs;
+  const fixedTotal = s.active_clients[ci] * fixedPerClient;
+  const llmTotal = s.cogs_llm ? s.cogs_llm[ci] : 0;
+  const grandTotal = userTotal + aiTotal + bcastTotal + fixedTotal;
+
+  // ── Ramp computations ──────────────────────────────────────────────
+  const q2Idx = D.keys.indexOf('2026-06');
+  const q3Idx = D.keys.indexOf('2026-09');
+  const q2Target = 60, q3Target = 150;
+  const q2Progress = q2Idx >= 0 ? Math.min(100, s.active_clients[ci] / q2Target * 100) : 0;
+  const q3Progress = q3Idx >= 0 ? Math.min(100, s.active_clients[ci] / q3Target * 100) : 0;
+
+  // Revenue ramp table data (months with any activity)
+  const rampRows = useMemo(() => {
+    const rows = [];
+    for (let i = 0; i < labels.length; i++) {
+      if (i > ci && !D.is_projected[i]) continue;
+      if (!s.active_clients[i] && !s.conversations[i] && !s.bcast_recipients[i]) continue;
+      const rev = s.revenue[i], cogs = s.total_cogs[i], margin = rev - cogs;
+      const pct = rev > 0 ? margin / rev * 100 : 0;
+      const netNew = i > 0 ? s.active_clients[i] - s.active_clients[i-1] : s.active_clients[i];
+      rows.push({ i, lbl: labels[i], clients: s.active_clients[i], netNew, rev, cogs, margin, pct, projected: D.is_projected[i] });
+    }
+    return rows;
+  }, []);
+
+  // Tier mix table
+  const tierMix = ramp.tier_mix || {};
+  const tierDefs = ramp.tiers || {};
+  const tierRows = Object.entries(tierMix).sort((a, b) => b[1] - a[1]).map(([name, pct]) => {
+    const price = tierDefs[name] ? tierDefs[name].monthly_price : 0;
+    return { name, pct, price, arrAt150: Math.round(price * pct * 150 * 12) };
+  });
+
+  return (
+    <div>
+      <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+        <KPI label="Two-Way Convos" value={fmt(s.conversations[ci])} />
+        <KPI label="Bcast Recipients" value={fmt(s.bcast_recipients[ci])} />
+        <KPI label="Active Clients" value={fmt(s.active_clients[ci])} />
+        <KPI label="SMS Revenue" value={fmtUSD(s.revenue[ci])} />
+        <KPI label="Contrib Margin" value={fmtPct(s.contrib_margin_pct[ci])} className={marginClass(s.contrib_margin_pct[ci] * 100)} />
+      </div>
+
+      {hasRamp && (<>
+        <div className="wb-section">Customer Ramp — {ramp.scenario_label}</div>
+        <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+          <KPI label="Current SMS Customers" value={fmt(s.active_clients[ci])} />
+          <div className="kpi">
+            <div className="kpi-label">Q2 Target (Jun '26)</div>
+            <div className="kpi-value">{q2Target}</div>
+            <div style={{width:'100%', height:6, borderRadius:3, background:'var(--surface)', marginTop:4}}>
+              <div style={{width: q2Progress + '%', height:'100%', borderRadius:3, background: q2Progress >= 100 ? 'var(--positive)' : '#1e40af', transition:'width .3s'}} />
+            </div>
+            <div className="kpi-sub" style={{marginTop:2}}>{q2Progress.toFixed(0)}% ({s.active_clients[ci]} / {q2Target})</div>
+          </div>
+          <div className="kpi">
+            <div className="kpi-label">Q3 Target (Sep '26)</div>
+            <div className="kpi-value">{q3Target}</div>
+            <div style={{width:'100%', height:6, borderRadius:3, background:'var(--surface)', marginTop:4}}>
+              <div style={{width: q3Progress + '%', height:'100%', borderRadius:3, background: q3Progress >= 100 ? 'var(--positive)' : '#7c3aed', transition:'width .3s'}} />
+            </div>
+            <div className="kpi-sub" style={{marginTop:2}}>{q3Progress.toFixed(0)}% ({s.active_clients[ci]} / {q3Target})</div>
+          </div>
+          <KPI label="Wtd Avg MRR" value={fmtUSD(ramp.weighted_mrr)} sub="per customer" />
+        </div>
+
+        <div className="grid gc2">
+          <div className="panel">
+            <div className="panel-title">Customer Ramp (S-Curve)</div>
+            <div className="chart-wrap" style={{height:'260px'}}><canvas ref={rampRef} /></div>
+          </div>
+          <div className="panel" style={{display:'flex', flexDirection:'column', gap:'1rem'}}>
+            <div className="panel-title">Tier Mix Breakdown</div>
+            <div style={{overflow:'auto', flex:1, padding:0}}>
+              <table className="ledger">
+                <thead>
+                  <tr><th>Tier</th><th className="r">Mix %</th><th className="r">Price</th><th className="r">ARR at 150</th></tr>
+                </thead>
+                <tbody>
+                  {tierRows.map(t => (
+                    <tr key={t.name}>
+                      <td className="l">{t.name}</td>
+                      <td className="r">{(t.pct * 100).toFixed(0)}%</td>
+                      <td className="r">{fmtUSD(t.price)}</td>
+                      <td className="r">{fmtUSD(t.arrAt150)}</td>
+                    </tr>
+                  ))}
+                  <tr className="row-total">
+                    <td className="l" style={{fontWeight:600}}>Total</td>
+                    <td className="r">100%</td>
+                    <td className="r" style={{fontWeight:600}}>{fmtUSD(ramp.weighted_mrr)}</td>
+                    <td className="r" style={{fontWeight:600}}>{fmtUSD(Math.round(ramp.weighted_mrr * 150 * 12))}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div className="wb-section">Revenue Ramp Ledger</div>
+        <div className="panel" style={{overflow:'auto', padding: 0}}>
+          <table className="ledger">
+            <thead>
+              <tr>
+                <th>Month</th><th className="r">Customers</th><th className="r">Net New</th>
+                <th className="r">Wtd MRR</th><th className="r">Total Rev</th><th className="r">Total COGS</th>
+                <th className="r">Margin $</th><th className="r">Margin %</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rampRows.map(r => (
+                <tr key={r.i} style={r.projected ? {fontStyle:'italic'} : undefined}>
+                  <td className="l">{r.lbl}</td>
+                  <td className="r">{fmt(r.clients)}</td>
+                  <td className="r" style={{color: r.netNew > 0 ? 'var(--positive)' : 'var(--muted)'}}>{r.netNew > 0 ? '+' : ''}{fmt(r.netNew)}</td>
+                  <td className="r">{fmtUSD(ramp.weighted_mrr)}</td>
+                  <td className="r">{fmtUSD(r.rev)}</td>
+                  <td className="r">{fmtUSD(r.cogs)}</td>
+                  <td className="r">{fmtUSD(r.margin)}</td>
+                  <td className={`r ${marginClass(r.pct)}`}>{r.pct.toFixed(1)}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </>)}
+
+      <div className="wb-section">Volume & Cost Structure</div>
+      <div className="grid gc2">
+        <div className="panel">
+          <div className="panel-title">Two-Way vs Broadcast</div>
+          <div className="chart-wrap" style={{height:'250px'}}><canvas ref={volRef} /></div>
+        </div>
+        <div className="panel">
+          <div className="panel-title">COGS Decomposition</div>
+          <div className="chart-wrap" style={{height:'250px'}}><canvas ref={cogsRef} /></div>
+        </div>
+      </div>
+
+      <div className="wb-section">Per-Message-Type COGS ({labels[ci]})</div>
+      <div className="panel" style={{overflow:'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Message Type</th><th className="r">Twilio</th><th className="r">A2P</th><th className="r">LLM</th>
+              <th className="r">All-In COGS</th><th className="r">Volume</th><th className="r">Total Cost</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="l">User Message</td>
+              <td className="r">{fmtUSD4(0.0108)}</td>
+              <td className="r">{fmtUSD4(0.0025)}</td>
+              <td className="r">{'\u2014'}</td>
+              <td className="r" style={{fontWeight:500}}>{fmtUSD4(userMsgCogs)}</td>
+              <td className="r">{fmt(s.user_msgs[ci])}</td>
+              <td className="r">{fmtUSD2(userTotal)}</td>
+            </tr>
+            <tr>
+              <td className="l">AI Message</td>
+              <td className="r">{fmtUSD4(0.0108)}</td>
+              <td className="r">{fmtUSD4(0.0025)}</td>
+              <td className="r">{fmtUSD4(llmPerAi)}</td>
+              <td className="r" style={{fontWeight:500}}>{fmtUSD4(aiMsgCogs)}</td>
+              <td className="r">{fmt(s.ai_msgs[ci])}</td>
+              <td className="r">{fmtUSD2(aiTotal)}</td>
+            </tr>
+            <tr>
+              <td className="l">Broadcast Recipient</td>
+              <td className="r">{fmtUSD4(0.0108)}</td>
+              <td className="r">{fmtUSD4(0.0025)}</td>
+              <td className="r">{'\u2014'}</td>
+              <td className="r" style={{fontWeight:500}}>{fmtUSD4(bcastMsgCogs)}</td>
+              <td className="r">{fmt(s.bcast_recipients[ci])}</td>
+              <td className="r">{fmtUSD2(bcastTotal)}</td>
+            </tr>
+            <tr>
+              <td className="l">Fixed (per client/mo)</td>
+              <td className="r">{'\u2014'}</td>
+              <td className="r">{'\u2014'}</td>
+              <td className="r">{'\u2014'}</td>
+              <td className="r" style={{fontWeight:500}}>{fmtUSD2(fixedPerClient)}</td>
+              <td className="r">{fmt(s.active_clients[ci])}</td>
+              <td className="r">{fmtUSD2(fixedTotal)}</td>
+            </tr>
+            <tr className="row-total">
+              <td className="l" style={{fontWeight:600}}>Total SMS COGS</td>
+              <td className="r"></td><td className="r"></td><td className="r"></td><td className="r"></td><td className="r"></td>
+              <td className="r" style={{fontWeight:600}}>{fmtUSD2(s.total_cogs[ci])}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="wb-section">SMS Monthly Ledger</div>
+      <div className="panel" style={{overflow:'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              <th>Month</th><th className="r">Convos</th><th className="r">User Msgs</th><th className="r">AI Msgs</th>
+              <th className="r">Bcast Recip</th><th className="r">Revenue</th><th className="r">Total COGS</th>
+              <th className="r">Margin $</th><th className="r">Margin %</th>
+            </tr>
+          </thead>
+          <tbody>
+            {labels.map((lbl, i) => {
+              if (i > ci || (!s.conversations[i] && !s.bcast_recipients[i])) return null;
+              const rev = s.revenue[i]; const cogs = s.total_cogs[i]; const margin = rev - cogs;
+              const pct = rev > 0 ? margin / rev * 100 : 0;
+              return (
+                <tr key={i} style={D.is_projected[i] ? {fontStyle:'italic'} : undefined}>
+                  <td className="l">{lbl}</td>
+                  <td className="r">{fmt(s.conversations[i])}</td>
+                  <td className="r">{fmt(s.user_msgs[i])}</td>
+                  <td className="r">{fmt(s.ai_msgs[i])}</td>
+                  <td className="r">{fmt(s.bcast_recipients[i])}</td>
+                  <td className="r">{fmtUSD(rev)}</td>
+                  <td className="r">{fmtUSD(cogs)}</td>
+                  <td className="r">{fmtUSD(margin)}</td>
+                  <td className={`r ${marginClass(pct)}`}>{pct.toFixed(1)}%</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <UnitCostTrends channel="sms" />
+
+      <div className="footnote">SMS actuals from Supabase call_logs (channel='sms'), sms_broadcast_job, sms_broadcast_recipient. Twilio roundtrip ($0.0216) split evenly: $0.0108/direction.{hasRamp ? ` Projections use GTM ramp model (${ramp.scenario_label}) with $${ramp.weighted_mrr?.toLocaleString()} weighted avg MRR. Italic rows are projected.` : ''}</div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 4: Webchat Deep Dive
+   ═══════════════════════════════════════════════════════════════════════ */
+function WebchatDeepDive() {
+  const w = D.webchat_detail;
+  const labels = D.labels;
+  const launchIdx = w.launch_month_idx;
+  const volRef = useRef(null);
+  const unitRef = useRef(null);
+
+  const lastIdx = w.sessions.length - 1;
+  const li = w.sessions[lastIdx] > 0 ? lastIdx : (w.sessions.findIndex(s => s > 0) >= 0 ? w.sessions.findIndex(s => s > 0) : 0);
+
+  useChart(volRef, () => ({
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Sessions', data: w.sessions, backgroundColor: C.slateA, yAxisID: 'y', order: 2 },
+        { label: 'Revenue', data: w.revenue, type: 'line', borderColor: C.green, backgroundColor: 'transparent', tension: .3, yAxisID: 'y1', order: 1 },
+        { label: 'COGS', data: w.cogs, type: 'line', borderColor: C.red, backgroundColor: 'transparent', borderDash: [4,2], tension: .3, yAxisID: 'y1', order: 1 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        annotation: { annotations: { launch: { type: 'line', xMin: launchIdx, xMax: launchIdx, borderColor: C.amber, borderDash: [4,2], borderWidth: 1.5, label: { display: true, content: 'Launch', position: 'start', backgroundColor: C.amber, color: '#fff', font: { size: 9 } } } } }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: { beginAtZero: true, grid: { color: '#f0f0f0' } },
+        y1: { position: 'right', beginAtZero: true, ticks: { callback: v => '$' + v.toFixed(0) }, grid: { drawOnChartArea: false } }
+      }
+    }
+  }), []);
+
+  useChart(unitRef, () => ({
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Rev / Session', data: w.rev_per_session, borderColor: C.green, backgroundColor: 'transparent', tension: .3 },
+        { label: 'COGS / Session', data: w.cogs_per_session, borderColor: C.red, backgroundColor: 'transparent', tension: .3 },
+        { label: 'Fully Loaded / Session', data: w.fully_loaded_per_session, borderColor: C.amber, backgroundColor: 'transparent', borderDash: [4,2], tension: .3 },
+        ...(w.actuals ? [{
+          label: 'Actual LLM / Session',
+          data: w.actuals.cost_per_session,
+          borderColor: C.navy,
+          backgroundColor: 'transparent',
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointBackgroundColor: C.navy,
+          tension: .3,
+          spanGaps: false,
+        }] : []),
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => '$' + v.toFixed(2) }, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  return (
+    <div>
+      <div className="info-banner">
+        {w.actuals && w.actuals.cost_per_session.some(v => v !== null) ? (
+          <><strong>Actual webchat data available</strong> — overlaid on projected model. Modeled at ${fmtUSD4(w.unit_costs.total)}/session COGS; actuals from Supabase ai_usage_log.</>
+        ) : (
+          <><strong>Projected.</strong> Webchat launches {labels[launchIdx]}. All figures are modeled at $0.05/session COGS, $0.10/session pricing, 500 sessions/customer/month.</>
+        )}
+      </div>
+
+      <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+        <KPI label="Sessions (end-state)" value={fmt(w.sessions[li])} sub={labels[li]} />
+        <KPI label="Revenue" value={fmtUSD(w.revenue[li])} />
+        <KPI label="COGS" value={fmtUSD(w.cogs[li])} />
+        <KPI label="Logos" value={fmt(w.live_logos[li])} />
+        <KPI label="Contribution Margin" value={fmtPct(w.contrib_margin_pct[li])} className={marginClass(w.contrib_margin_pct[li] * 100)} />
+      </div>
+
+      <div className="wb-section">Ramp Schedule</div>
+      <div className="panel">
+        <div className="panel-title">Sessions, Revenue & COGS</div>
+        <div className="chart-wrap" style={{height:'260px'}}><canvas ref={volRef} /></div>
+      </div>
+
+      <div className="wb-section">Unit Economics</div>
+      <div className="grid gc2">
+        <div className="panel">
+          <div className="chart-wrap" style={{height:'240px'}}><canvas ref={unitRef} /></div>
+        </div>
+        <div className="panel">
+          <div className="panel-title">Assumption Card</div>
+          <M label="LLM / Session (GPT-4o)" value={fmtUSD4(w.unit_costs.llm)} />
+          <M label="Platform / Session" value={fmtUSD4(w.unit_costs.platform)} />
+          <M label="Total COGS / Session" value={fmtUSD4(w.unit_costs.total)} total />
+          {w.actuals && w.actuals.cost_per_session.some(v => v !== null) && (
+            <>
+              <div style={{height: '.375rem'}} />
+              <div className="panel-title" style={{fontSize: '.7rem', color: C.amber}}>Actuals (Supabase)</div>
+              <M label="Actual LLM / Session" value={fmtUSD4(w.actuals.cost_per_session.filter(v => v !== null).slice(-1)[0] || 0)} />
+              <M label="Sessions (latest mo)" value={fmt(w.actuals.sessions.filter(v => v > 0).slice(-1)[0] || 0)} />
+              <M label="Companies (latest mo)" value={fmt(w.actuals.companies.filter(v => v > 0).slice(-1)[0] || 0)} />
+            </>
+          )}
+          <div style={{height: '.375rem'}} />
+          <M label="Pricing / Session" value="$0.1000" />
+          <M label="Gross Margin / Session" value={fmtUSD4(0.10 - w.unit_costs.total)} />
+          <M label="Gross Margin %" value="50.0%" total />
+          <div style={{height: '.375rem'}} />
+          <M label="Sessions / Customer / Mo" value="500" />
+          <M label="Fixed Monthly" value={fmtUSD2(w.unit_costs.fixed_monthly)} />
+          <M label="Logo Ramp" value="3 at launch, +2/mo" />
+        </div>
+      </div>
+      <UnitCostTrends channel="webchat" />
+
+      <div className="footnote">
+        {w.actuals && w.actuals.cost_per_session.some(v => v !== null)
+          ? 'Projections use modeled unit costs. Actual LLM costs from Supabase ai_usage_log overlaid where available.'
+          : 'Projections only. No production webchat data exists. Model assumes uniform session volume across customers.'}
+      </div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 5: Per-Customer P&L
+   ═══════════════════════════════════════════════════════════════════════ */
+function PerCustomer() {
+  const [sortKey, setSortKey] = useState('margin_pct');
+  const [sortDir, setSortDir] = useState(-1);
+  const [expanded, setExpanded] = useState(null);
+  const [showPipeline, setShowPipeline] = useState(false);
+  const scatterRef = useRef(null);
+
+  const ci = D.current_month_idx;
+  const mk = D.keys[ci];
+
+  const allRows = useMemo(() => {
+    return Object.values(D.per_customer).map(c => {
+      const mo = c.monthly[mk] || {};
+      return {
+        name: c.name, package: c.package, carr: c.carr,
+        contracted: c.contracted_calls, actual: mo.actual_calls || 0,
+        utilization: mo.utilization_pct || 0, revenue: mo.revenue || 0,
+        cogs: mo.cogs || 0, margin: mo.margin || 0,
+        margin_pct: mo.margin_pct || 0, monthly: c.monthly,
+        is_pipeline: !!c.is_pipeline,
+        voice_estimated: !!c.voice_estimated,
+        status: c.status || 'active',
+        days_to_renewal: c.days_to_renewal,
+        termination_date: c.termination_date,
+      };
+    }).filter(r => r.actual > 0 || r.revenue > 0);
+  }, [ci]);
+
+  const rows = useMemo(() => {
+    return showPipeline ? allRows : allRows.filter(r => !r.is_pipeline);
+  }, [allRows, showPipeline]);
+
+  const sorted = useMemo(() => {
+    return [...rows].sort((a, b) => {
+      const av = a[sortKey], bv = b[sortKey];
+      if (typeof av === 'string') return sortDir * av.localeCompare(bv);
+      return sortDir * (av - bv);
+    });
+  }, [rows, sortKey, sortDir]);
+
+  const toggleSort = key => {
+    if (sortKey === key) setSortDir(d => -d);
+    else { setSortKey(key); setSortDir(-1); }
+  };
+
+  const maxRev = Math.max(...rows.map(r => r.revenue), 1);
+
+  useChart(scatterRef, () => ({
+    type: 'bubble',
+    data: {
+      datasets: [{
+        label: 'Customers',
+        data: rows.filter(r => r.actual > 0).map(r => ({ x: r.actual, y: r.margin_pct, r: Math.max(2.5, Math.sqrt(r.revenue / maxRev) * 20) })),
+        backgroundColor: rows.filter(r => r.actual > 0).map(r => r.margin_pct >= 60 ? 'rgba(22,101,52,.35)' : r.margin_pct >= 40 ? 'rgba(146,64,14,.35)' : 'rgba(153,27,27,.35)'),
+        borderColor: rows.filter(r => r.actual > 0).map(r => r.margin_pct >= 60 ? C.green : r.margin_pct >= 40 ? C.amber : C.red),
+        borderWidth: 1,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: ctx => `${rows.filter(r => r.actual > 0)[ctx.dataIndex]?.name}: ${ctx.parsed.x} calls, ${ctx.parsed.y.toFixed(1)}% margin` } },
+        annotation: { annotations: { target: { type: 'line', yMin: 60, yMax: 60, borderColor: C.green, borderDash: [4,2], borderWidth: 1, label: { display: true, content: '60% target', position: 'end', backgroundColor: 'transparent', color: C.green, font: { size: 9 } } } } }
+      },
+      scales: {
+        x: { title: { display: true, text: 'Actual Calls' }, grid: { color: '#f0f0f0' } },
+        y: { title: { display: true, text: 'Margin %' }, ticks: { callback: v => v + '%' }, grid: { color: '#f0f0f0' } }
+      }
+    }
+  }), [rows]);
+
+  const top5 = [...rows].sort((a,b) => b.margin_pct - a.margin_pct).slice(0, 5);
+  const bot5 = [...rows].filter(r => r.actual > 0).sort((a,b) => a.margin_pct - b.margin_pct).slice(0, 5);
+
+  return (
+    <div>
+      <div className="grid gc3" style={{marginBottom: '1rem'}}>
+        <div className="panel" style={{gridColumn: 'span 2'}}>
+          <div className="panel-title">Margin vs Volume (bubble = MRR)</div>
+          <div className="chart-wrap" style={{height:'280px'}}><canvas ref={scatterRef} /></div>
+        </div>
+        <div>
+          <div className="panel" style={{marginBottom: '1rem'}}>
+            <div className="panel-title">Highest Margin</div>
+            {top5.map(r => <M key={r.name} label={r.name} value={fmtPctRaw(r.margin_pct)} />)}
+          </div>
+          <div className="panel">
+            <div className="panel-title">Lowest Margin</div>
+            {bot5.map(r => <M key={r.name} label={r.name} value={<span className={marginClass(r.margin_pct)}>{fmtPctRaw(r.margin_pct)}</span>} />)}
+          </div>
+        </div>
+      </div>
+
+      <div className="wb-section" style={{display:'flex', alignItems:'center', justifyContent:'space-between'}}>
+        <span>Customer Detail \u2014 {D.labels[ci]}</span>
+        <label style={{fontSize:'.7rem', fontWeight:400, display:'flex', alignItems:'center', gap:'.35rem', cursor:'pointer'}}>
+          <input type="checkbox" checked={showPipeline} onChange={e => setShowPipeline(e.target.checked)} />
+          Show pipeline deals ({allRows.filter(r => r.is_pipeline).length})
+        </label>
+      </div>
+      <div className="panel" style={{overflow:'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              {[['name','Customer'],['status','Status'],['package','Pkg'],['carr','CARR'],['days_to_renewal','Renewal'],['contracted','Contr.'],['actual','Actual'],['utilization','Util %'],['revenue','Revenue'],['cogs','COGS'],['margin','Margin $'],['margin_pct','Margin %']].map(([k, l]) => (
+                <th key={k} onClick={() => toggleSort(k)} className={k !== 'name' && k !== 'package' ? 'r' : ''}>
+                  {l}{sortKey === k ? (sortDir > 0 ? ' \u25B2' : ' \u25BC') : ''}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map(r => (
+              <React.Fragment key={r.name}>
+                <tr onClick={() => setExpanded(expanded === r.name ? null : r.name)} style={{cursor:'pointer', ...(r.is_pipeline ? {background:'rgba(99,102,241,.04)', fontStyle:'italic'} : {}), ...(r.status === 'terminated' ? {opacity:.5, textDecoration:'line-through'} : {})}}>
+                  <td className="l">{r.is_pipeline ? <><span style={{color:'rgb(99,102,241)', fontSize:'.6rem', fontWeight:600, marginRight:'.3rem'}}>PIPE</span>{r.name.replace('[PIPE] ', '')}</> : r.name}{r.voice_estimated ? <span style={{color:'var(--muted)', fontSize:'.55rem', marginLeft:'.25rem'}} title="Voice ARR estimated from total ACV">\u2248</span> : null}</td>
+                  <td className="l"><span className={`status-badge status-${r.status}`}>{r.status}</span></td>
+                  <td className="l">{r.package}</td>
+                  <td className="r">{fmtUSD(r.carr)}</td>
+                  <td className="r">{r.days_to_renewal != null ? <span style={{color: r.days_to_renewal < 30 ? 'var(--red)' : r.days_to_renewal < 60 ? 'var(--amber)' : 'var(--green)', fontWeight: r.days_to_renewal < 60 ? 600 : 400}}>{r.days_to_renewal}d</span> : '\u2014'}</td>
+                  <td className="r">{fmt(r.contracted)}</td>
+                  <td className="r">{fmt(r.actual)}</td>
+                  <td className="r">{r.utilization.toFixed(1)}%</td>
+                  <td className="r">{fmtUSD2(r.revenue)}</td>
+                  <td className="r">{fmtUSD2(r.cogs)}</td>
+                  <td className="r">{fmtUSD2(r.margin)}</td>
+                  <td className={`r ${marginClass(r.margin_pct)}`}>{r.margin_pct.toFixed(1)}%</td>
+                </tr>
+                {expanded === r.name && (() => {
+                  const bv = (D.billing_validation || []).find(b => b.name === r.name);
+                  return (
+                  <tr className="expand-row">
+                    <td colSpan={12}>
+                      <div className="expand-content">
+                        <div style={{fontSize:'.7rem', fontWeight:600, marginBottom:'.375rem', textTransform:'uppercase', letterSpacing:'.04em', color:'var(--muted)'}}>Monthly History</div>
+                        <div style={{display:'flex', gap:'.5rem', overflowX:'auto'}}>
+                          {D.keys.filter(k => r.monthly[k]).map(k => {
+                            const mo = r.monthly[k];
+                            return (
+                              <div key={k} style={{minWidth:'80px', padding:'.3rem .5rem', background:'var(--white)', border:'1px solid var(--border)', fontSize:'.7rem', fontFamily:'IBM Plex Mono, monospace'}}>
+                                <div style={{fontWeight:600, marginBottom:'.125rem'}}>{k}</div>
+                                <div>{fmt(mo.actual_calls)} calls</div>
+                                <div>{fmtUSD2(mo.revenue)}</div>
+                                <div className={marginClass(mo.margin_pct)}>{mo.margin_pct.toFixed(1)}%</div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {bv && (
+                          <div style={{marginTop:'.75rem', padding:'.5rem .75rem', background: bv.delta_pct > 5 ? 'var(--red-light, #fef2f2)' : 'var(--green-light, #ecfdf5)', border:'1px solid var(--border)', fontSize:'.7rem'}}>
+                            <div style={{fontWeight:600, marginBottom:'.25rem', textTransform:'uppercase', letterSpacing:'.04em', color:'var(--muted)'}}>Billing Check ({D.keys[D.current_month_idx]})</div>
+                            <div style={{display:'flex', gap:'1.5rem', flexWrap:'wrap'}}>
+                              <span>Theoretical: {fmtUSD2(bv.theoretical_revenue)}</span>
+                              <span>Billing-Adj: {fmtUSD2(bv.billing_revenue)}</span>
+                              <span style={{color: bv.delta_pct > 5 ? 'var(--red, #dc2626)' : 'inherit', fontWeight: bv.delta_pct > 5 ? 600 : 400}}>Delta: {fmtUSD2(bv.delta)} ({bv.delta_pct.toFixed(1)}%)</span>
+                              <span>Calls: {bv.gross_calls} gross, {bv.errors} errors, {bv.net_calls} net</span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                  );
+                })()}
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="footnote">COGS estimated at {fmtUSD4(D.voice_detail.unit_costs.total)}/call (config rate). Actual OpenAI LLM costs are book-level; per-customer LLM allocation not yet available. <span style={{color:'rgb(99,102,241)'}}>PIPE</span> = pipeline deal (projected). <span title="estimated">{'\u2248'}</span> = Voice ARR estimated from total ACV.</div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 6: Pipeline Forecast
+   ═══════════════════════════════════════════════════════════════════════ */
+function PipelineForecast() {
+  const ps = D.pipeline_schedule || {};
+  const deals = ps.deals || [];
+  const pa = D.projection_assumptions || {};
+  const [sortKey, setSortKey] = useState('activation_month');
+  const [sortDir, setSortDir] = useState(1);
+
+  const toggleSort = key => {
+    if (sortKey === key) setSortDir(d => -d);
+    else { setSortKey(key); setSortDir(1); }
+  };
+
+  const sorted = useMemo(() => {
+    return [...deals].sort((a, b) => {
+      const av = a[sortKey], bv = b[sortKey];
+      if (typeof av === 'string') return sortDir * av.localeCompare(bv);
+      return sortDir * (av - bv);
+    });
+  }, [deals, sortKey, sortDir]);
+
+  // Group by activation month for subtotals, split by deal type
+  const byMonth = useMemo(() => {
+    const map = {};
+    for (const d of deals) {
+      const mo = d.activation_month;
+      if (!map[mo]) map[mo] = { deals: [], totalARR: 0, weightedARR: 0, closedARR: 0, openARR: 0 };
+      map[mo].deals.push(d);
+      map[mo].totalARR += (d.voice_arr || 0);
+      const arr = d.weighted_mrr * 12;
+      map[mo].weightedARR += arr;
+      if (d.deal_type === 'closed_won') map[mo].closedARR += arr;
+      else map[mo].openARR += arr;
+    }
+    return map;
+  }, [deals]);
+
+  const monthKeys = Object.keys(byMonth).sort();
+  const totalWeighted = deals.reduce((s, d) => s + d.weighted_mrr * 12, 0);
+  const totalClosed = deals.filter(d => d.deal_type === 'closed_won').reduce((s, d) => s + d.weighted_mrr * 12, 0);
+  const totalOpen = totalWeighted - totalClosed;
+  const totalVoiceARR = deals.reduce((s, d) => s + ((d.voice_arr || 0) * d.probability), 0);
+  const closedCount = deals.filter(d => d.deal_type === 'closed_won').length;
+  const openCount = deals.length - closedCount;
+  const barRef = useRef(null);
+
+  // Build fixed T-12 → T+6 timeline (19 months)
+  const currentMonth = D.keys[D.current_month_idx];
+  const timelineKeys = useMemo(() => {
+    const [cy, cm] = currentMonth.split('-').map(Number);
+    const keys = [];
+    for (let offset = -12; offset <= 6; offset++) {
+      const d = new Date(cy, cm - 1 + offset, 1);
+      keys.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+    }
+    return keys;
+  }, [currentMonth]);
+
+  useChart(barRef, () => ({
+    type: 'bar',
+    data: {
+      labels: timelineKeys,
+      datasets: [
+        {
+          label: 'Closed Won',
+          data: timelineKeys.map(k => (byMonth[k]?.closedARR) || 0),
+          backgroundColor: 'rgba(22,101,52,.55)',
+          borderColor: 'rgb(22,101,52)',
+          borderWidth: 1,
+          stack: 'arr',
+        },
+        {
+          label: 'Open Pipeline',
+          data: timelineKeys.map(k => (byMonth[k]?.openARR) || 0),
+          backgroundColor: 'rgba(99,102,241,.45)',
+          borderColor: 'rgb(99,102,241)',
+          borderWidth: 1,
+          stack: 'arr',
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+        tooltip: { callbacks: { label: ctx => {
+          const k = timelineKeys[ctx.dataIndex];
+          const mo = byMonth[k];
+          const type = ctx.dataset.label;
+          const count = type === 'Closed Won'
+            ? (mo?.deals.filter(d => d.deal_type === 'closed_won').length || 0)
+            : (mo?.deals.filter(d => d.deal_type !== 'closed_won').length || 0);
+          return type + ': $' + ctx.parsed.y.toLocaleString() + ' (' + count + ' deals)';
+        } } },
+        annotation: {
+          annotations: {
+            currentLine: {
+              type: 'line', scaleID: 'x', value: currentMonth,
+              borderColor: 'rgba(99,102,241,.5)', borderWidth: 2, borderDash: [4, 4],
+              label: { display: true, content: 'Now', position: 'start', backgroundColor: 'rgb(99,102,241)', font: { size: 10 } }
+            }
+          }
+        }
+      },
+      scales: {
+        y: { stacked: true, ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'K' }, grid: { color: '#f0f0f0' } },
+        x: { stacked: true, grid: { display: false } }
+      }
+    }
+  }), [deals, timelineKeys]);
+
+  if (!deals.length) {
+    return (
+      <div>
+        <div className="panel" style={{textAlign:'center', padding:'3rem'}}>
+          <div style={{fontSize:'1.2rem', fontWeight:600, marginBottom:'.5rem'}}>No Pipeline Data</div>
+          <div style={{color:'var(--muted)'}}>Run <code>python scripts/fetch-hubspot-pipeline.py</code> to load live HubSpot deals.</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <div className="grid gc5" style={{marginBottom:'1rem'}}>
+        <div className="panel"><div className="kpi-label">Total Deals</div><div className="kpi-val">{deals.length}</div>
+          <div className="kpi-label" style={{marginTop:'.25rem'}}>{closedCount} closed + {openCount} open</div>
+        </div>
+        <div className="panel"><div className="kpi-label">Closed Won ARR</div><div className="kpi-val" style={{color:'rgb(22,101,52)'}}>{fmtUSD(totalClosed)}</div></div>
+        <div className="panel"><div className="kpi-label">Open Pipeline ARR</div><div className="kpi-val" style={{color:'rgb(99,102,241)'}}>{fmtUSD(totalOpen)}</div>
+          <div className="kpi-label" style={{marginTop:'.25rem'}}>probability-weighted</div>
+        </div>
+        <div className="panel"><div className="kpi-label">Total Weighted ARR</div><div className="kpi-val">{fmtUSD(totalWeighted)}</div></div>
+        <div className="panel"><div className="kpi-label">Pipeline Source</div><div className="kpi-val" style={{fontSize:'.85rem'}}>{pa.pipeline_source === 'hubspot_snapshot' ? 'HubSpot Live' : 'Growth Model'}</div>
+          {pa.pipeline_snapshot_date && <div className="kpi-label" style={{marginTop:'.25rem'}}>as of {new Date(pa.pipeline_snapshot_date).toLocaleDateString()}</div>}
+        </div>
+      </div>
+
+      <div className="panel" style={{marginBottom:'1rem'}}>
+        <div className="panel-title">Weighted ARR by Activation Month <span style={{fontWeight:400, fontSize:'.7rem', color:'var(--muted)'}}>(T-12 → T+6)</span></div>
+        <div className="chart-wrap" style={{height:'260px'}}><canvas ref={barRef} /></div>
+      </div>
+
+      <div className="panel" style={{marginBottom:'1rem'}}>
+        <div className="panel-title">Activation Month Summary</div>
+        <table className="ledger">
+          <thead><tr><th>Month</th><th className="r">Deals</th><th className="r" style={{color:'rgb(22,101,52)'}}>Closed ARR</th><th className="r" style={{color:'rgb(99,102,241)'}}>Open ARR</th><th className="r">Total ARR</th><th className="r">% of Total</th></tr></thead>
+          <tbody>
+            {monthKeys.map(mo => (
+              <tr key={mo} style={mo <= D.keys[D.current_month_idx] ? {opacity:.5} : {}}>
+                <td>{mo}</td>
+                <td className="r">{byMonth[mo].deals.length}</td>
+                <td className="r">{fmtUSD(byMonth[mo].closedARR)}</td>
+                <td className="r">{fmtUSD(byMonth[mo].openARR)}</td>
+                <td className="r" style={{fontWeight:600}}>{fmtUSD(byMonth[mo].weightedARR)}</td>
+                <td className="r">{totalWeighted ? (byMonth[mo].weightedARR / totalWeighted * 100).toFixed(1) + '%' : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="wb-section">Deal-Level Activation Schedule</div>
+      <div className="panel" style={{overflow:'auto', padding: 0}}>
+        <table className="ledger">
+          <thead>
+            <tr>
+              {[['name','Deal'],['deal_type','Type'],['pipeline','Pipeline'],['voice_plan','Plan'],['voice_arr','Voice ARR'],['stage','Stage'],['probability','Prob'],['weighted_mrr','Wtd ARR'],['close_date','Close'],['activation_month','Activation']].map(([k, l]) => (
+                <th key={k} onClick={() => toggleSort(k)} className={!['name','deal_type','pipeline','stage','voice_plan'].includes(k) ? 'r' : ''}>
+                  {l}{sortKey === k ? (sortDir > 0 ? ' \u25B2' : ' \u25BC') : ''}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((d, idx) => {
+              const showSubtotal = idx === sorted.length - 1 || (sortKey === 'activation_month' && sorted[idx + 1]?.activation_month !== d.activation_month);
+              const moDeals = sortKey === 'activation_month' ? byMonth[d.activation_month]?.deals || [] : [];
+              const isClosed = d.deal_type === 'closed_won';
+              return (
+                <React.Fragment key={d.name + d.activation_month}>
+                  <tr>
+                    <td className="l" style={{fontWeight:500}}>{d.name}{d.voice_estimated ? <span style={{color:'var(--muted)', fontSize:'.55rem', marginLeft:'.25rem'}} title="Voice ARR estimated from total ACV">{'\u2248'}</span> : null}</td>
+                    <td className="l"><span style={{
+                      display:'inline-block', padding:'.1rem .4rem', borderRadius:'3px', fontSize:'.65rem', fontWeight:600,
+                      background: isClosed ? 'rgba(22,101,52,.1)' : 'rgba(99,102,241,.1)',
+                      color: isClosed ? 'rgb(22,101,52)' : 'rgb(99,102,241)',
+                    }}>{isClosed ? 'Won' : 'Open'}</span></td>
+                    <td className="l">{d.pipeline}</td>
+                    <td className="l">{d.voice_plan}</td>
+                    <td className="r">{fmtUSD(d.voice_arr || 0)}</td>
+                    <td className="l"><span style={{
+                      display:'inline-block', padding:'.1rem .4rem', borderRadius:'3px', fontSize:'.65rem', fontWeight:600,
+                      background: d.probability >= 0.8 ? 'rgba(22,101,52,.1)' : d.probability >= 0.6 ? 'rgba(146,64,14,.1)' : 'rgba(99,102,241,.1)',
+                      color: d.probability >= 0.8 ? 'rgb(22,101,52)' : d.probability >= 0.6 ? 'rgb(146,64,14)' : 'rgb(99,102,241)',
+                    }}>{d.stage}</span></td>
+                    <td className="r">{(d.probability * 100).toFixed(0)}%</td>
+                    <td className="r" style={{fontWeight:600}}>{fmtUSD(d.weighted_mrr * 12)}</td>
+                    <td className="r">{d.close_date}</td>
+                    <td className="r" style={{fontWeight:600}}>{d.activation_month}</td>
+                  </tr>
+                  {showSubtotal && sortKey === 'activation_month' && moDeals.length > 1 && (
+                    <tr style={{background:'var(--bg)', fontWeight:600, fontSize:'.7rem'}}>
+                      <td colSpan={7} className="r">{d.activation_month} Subtotal ({moDeals.length} deals)</td>
+                      <td className="r">{fmtUSD(byMonth[d.activation_month].weightedARR)}</td>
+                      <td colSpan={2}></td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
+            <tr style={{fontWeight:700, borderTop:'2px solid var(--navy)'}}>
+              <td colSpan={7} className="r">TOTAL ({deals.length} deals)</td>
+              <td className="r">{fmtUSD(totalWeighted)}</td>
+              <td colSpan={2}></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div className="footnote">
+        Pipeline horizon: {ps.horizon || 'N/A'}. Months within horizon use real HubSpot deals; months beyond use generic growth model.
+        Plan and pricing from HubSpot Voice fields where populated. Deals without Voice ARR use {((pa.voice_pct_of_acv || 0.10) * 100).toFixed(0)}% of total ACV as Voice estimate (\u2248).
+        COGS use book-average utilization ({(pa.book_avg_utilization * 100).toFixed(1)}%) and current CPC.
+      </div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   CLIENT-SIDE PROJECTION ENGINE
+   Mirrors fetch-cogs-data.py projection logic for instant recalculation.
+   Takes actuals as base, re-projects future months with editable assumptions.
+   ═══════════════════════════════════════════════════════════════════════ */
+function projectFinancialModel(assumptions) {
+  const bmi = D.base_model_inputs;
+  const seeds = D.customer_seeds || {};
+  const fm = D.financial_model;
+  const labels = D.labels;
+  const keys = D.keys;
+  const ci = D.current_month_idx;
+  const N = labels.length;
+  const a = assumptions;
+
+  // Extend arrays to 24 months forward (ci+1 through ci+24)
+  const totalMonths = ci + 1 + 24;
+  const extLabels = [...labels];
+  const extKeys = [...keys];
+  // Generate future month labels/keys beyond existing data
+  if (keys.length > 0) {
+    let [ly, lm] = keys[keys.length - 1].split('-').map(Number);
+    while (extLabels.length < totalMonths) {
+      lm++;
+      if (lm > 12) { lm = 1; ly++; }
+      const mk = `${ly}-${String(lm).padStart(2, '0')}`;
+      const d = new Date(ly, lm - 1, 1);
+      extLabels.push(d.toLocaleDateString('en-US', { month: 'short', year: '2-digit' }).replace(' ', " '"));
+      extKeys.push(mk);
+    }
+  }
+  const TN = extLabels.length;
+
+  // Initialize arrays — actuals copied, future months zeroed
+  const voiceRev = new Array(TN).fill(0);
+  const voiceCogs = new Array(TN).fill(0);
+  const smsRev = new Array(TN).fill(0);
+  const smsCogs = new Array(TN).fill(0);
+  const webchatRev = new Array(TN).fill(0);
+  const webchatCogs = new Array(TN).fill(0);
+  const cxCost = new Array(TN).fill(0);
+  const isProj = new Array(TN).fill(false);
+
+  // Copy actuals (months 0..ci)
+  for (let i = 0; i <= ci && i < N; i++) {
+    voiceRev[i] = D.monthly.voice_revenue[i] || 0;
+    voiceCogs[i] = D.monthly.voice_cogs[i] || 0;
+    smsRev[i] = D.monthly.sms_revenue[i] || 0;
+    smsCogs[i] = D.monthly.sms_cogs[i] || 0;
+    webchatRev[i] = D.monthly.webchat_revenue[i] || 0;
+    webchatCogs[i] = D.monthly.webchat_cogs[i] || 0;
+    cxCost[i] = D.cx.total_cost[i] || 0;
+  }
+
+  // Voice projection: per-customer with utilization, churn, volume growth
+  const baseLlmCpc = bmi.base_llm_cpc * a.llm_cost_multiplier;
+  const baseVapiCpc = bmi.base_vapi_cpc;
+  const cpcTwilio = bmi.cpc_twilio;
+
+  for (let i = ci + 1; i < TN; i++) {
+    isProj[i] = true;
+    const monthsOut = i - ci;
+    const volGrowth = Math.pow(1 + a.voice_growth_rate_monthly, monthsOut);
+    const llmAdj = baseLlmCpc * Math.pow(1 - a.llm_cost_decline_monthly, monthsOut);
+    const monthCpc = baseVapiCpc + llmAdj + cpcTwilio;
+
+    // Existing customers
+    const custNames = Object.keys(seeds);
+    for (const name of custNames) {
+      const s = seeds[name];
+      const renewalDate = new Date(s.renewal_date + 'T00:00:00');
+      const projDate = new Date(extKeys[i] + '-01');
+
+      // Churn check: if past renewal, apply churn
+      if (projDate > renewalDate) {
+        const mpr = (projDate.getFullYear() - renewalDate.getFullYear()) * 12 + projDate.getMonth() - renewalDate.getMonth();
+        const survival = Math.pow(1 - a.monthly_churn_rate, mpr);
+        if (survival < a.churn_threshold) continue;
+      }
+
+      const util = s.trailing_utilization || bmi.book_avg_utilization;
+      const projCalls = Math.round(s.contracted_calls * util * volGrowth);
+      const projOver = Math.max(0, projCalls - s.contracted_calls);
+      const mrr = s.carr / 12;
+      const ovRev = projOver * s.overage_rate;
+
+      voiceRev[i] += mrr + ovRev;
+      voiceCogs[i] += projCalls * monthCpc;
+    }
+
+    // New customer pipeline (generic growth model)
+    const gm = bmi.growth_model;
+    const newEnt = gm.vantaca_new_logos_monthly_ent * gm.hoai_attach_rate;
+    const newPro = gm.vantaca_new_logos_monthly_pro * gm.hoai_attach_rate;
+    const pkgs = bmi.voice_packages;
+
+    for (let gMonth = 1; gMonth <= monthsOut; gMonth++) {
+      const monthsSince = monthsOut - gMonth;
+      const survival = Math.pow(1 - a.monthly_churn_rate, monthsSince);
+      if (survival < a.churn_threshold) continue;
+
+      for (const [seg, count] of [['ENT', newEnt], ['PRO', newPro]]) {
+        const profile = gm.segment_profiles[seg];
+        for (const [pkgName, pct] of Object.entries(profile)) {
+          if (pct === 0 || !pkgs[pkgName]) continue;
+          const pkg = pkgs[pkgName];
+          const nLogos = count * pct * survival;
+          const projCalls = Math.round(pkg.included_calls * bmi.book_avg_utilization * volGrowth * nLogos);
+          const projOver = Math.max(0, Math.round((pkg.included_calls * bmi.book_avg_utilization * volGrowth - pkg.included_calls) * nLogos));
+
+          voiceRev[i] += pkg.monthly_price * nLogos + projOver * pkg.overage_rate;
+          voiceCogs[i] += projCalls * monthCpc;
+        }
+      }
+    }
+
+    // SMS projection: milestone-based customer ramp × weighted MRR
+    const smsRamp = (D.sms_detail || {}).ramp || {};
+    const smsMilestones = smsRamp.milestones || {};
+    const smsWmrr = bmi.sms_weighted_mrr || smsRamp.weighted_mrr || 500;
+    const smsMkeys = Object.keys(smsMilestones).sort();
+    const projKey = extKeys[i];
+    let smsCustomers = 0;
+    if (smsMkeys.length > 0) {
+      if (projKey <= smsMkeys[0]) {
+        smsCustomers = D.sms_detail ? (D.sms_detail.active_clients[ci] || 0) : 0;
+      } else if (projKey >= smsMkeys[smsMkeys.length - 1]) {
+        smsCustomers = smsMilestones[smsMkeys[smsMkeys.length - 1]];
+      } else {
+        for (let j = 0; j < smsMkeys.length - 1; j++) {
+          if (projKey >= smsMkeys[j] && projKey <= smsMkeys[j + 1]) {
+            const c0 = smsMilestones[smsMkeys[j]], c1 = smsMilestones[smsMkeys[j + 1]];
+            const d0 = new Date(smsMkeys[j] + '-01'), d1 = new Date(smsMkeys[j + 1] + '-01');
+            const dk = new Date(projKey + '-01');
+            const frac = (dk - d0) / Math.max(d1 - d0, 1);
+            smsCustomers = Math.round(c0 + (c1 - c0) * frac);
+            break;
+          }
+        }
+      }
+    } else {
+      // Fallback: simple growth from last actual
+      const smsGrowthFactor = Math.pow(1 + a.sms_growth_rate_monthly, monthsOut);
+      smsCustomers = Math.round((D.sms_detail ? (D.sms_detail.active_clients[ci] || 1) : 1) * smsGrowthFactor);
+    }
+    smsRev[i] = smsCustomers * smsWmrr;
+    // COGS: scale from last actual per-customer cost
+    const lastSmsCogs = D.monthly.sms_cogs[ci] || 0;
+    const lastSmsClients = D.sms_detail ? (D.sms_detail.active_clients[ci] || 1) : 1;
+    const smsCostPerClient = lastSmsCogs / lastSmsClients;
+    smsCogs[i] = smsCustomers * smsCostPerClient;
+
+    // Webchat projection: milestone-based customer ramp × sessions × rev_per_session
+    const wcRamp = (D.webchat_detail || {}).ramp || {};
+    const wcMilestones = wcRamp.milestones || {};
+    const wcSessPerCust = bmi.webchat_sessions_per_customer || wcRamp.sessions_per_customer || 500;
+    const wcRevPerSess = bmi.webchat_rev_per_session || wcRamp.revenue_per_session || 0.10;
+    const wcUnitCost = bmi.webchat_unit_cost || 0.05;
+    const wcMkeys = Object.keys(wcMilestones).sort();
+    let wcCustomers = 0;
+    if (wcMkeys.length > 0) {
+      const pk = extKeys[i];
+      if (pk < wcMkeys[0]) { wcCustomers = 0; }
+      else if (pk === wcMkeys[0]) { wcCustomers = wcMilestones[wcMkeys[0]]; }
+      else if (pk >= wcMkeys[wcMkeys.length - 1]) { wcCustomers = wcMilestones[wcMkeys[wcMkeys.length - 1]]; }
+      else {
+        for (let j = 0; j < wcMkeys.length - 1; j++) {
+          if (pk >= wcMkeys[j] && pk <= wcMkeys[j + 1]) {
+            const c0 = wcMilestones[wcMkeys[j]], c1 = wcMilestones[wcMkeys[j + 1]];
+            const d0 = new Date(wcMkeys[j] + '-01'), d1 = new Date(wcMkeys[j + 1] + '-01'), dk = new Date(pk + '-01');
+            const frac = (dk - d0) / Math.max(d1 - d0, 1);
+            wcCustomers = Math.round(c0 + (c1 - c0) * frac);
+            break;
+          }
+        }
+      }
+    } else {
+      // Fallback: simple growth from last actual
+      const wcGrowthFactor = Math.pow(1 + a.webchat_growth_rate_monthly, monthsOut);
+      wcCustomers = Math.round((D.webchat_detail ? (D.webchat_detail.live_logos[ci] || 0) : 0) * wcGrowthFactor);
+    }
+    const wcSessions = wcCustomers * wcSessPerCust;
+    webchatRev[i] = wcSessions * wcRevPerSess;
+    webchatCogs[i] = wcSessions * wcUnitCost;
+
+    // CX staffing: ramp over time
+    const fteRampPerMonth = a.cx_fte_ramp_rate / 12;
+    const ftes = a.cx_ftes_current + fteRampPerMonth * monthsOut;
+    const fteCostMo = a.cx_cost_per_fte / 12;
+    cxCost[i] = ftes * fteCostMo;
+  }
+
+  // Compute derived arrays
+  const totalRev = new Array(TN);
+  const totalCogs = new Array(TN);
+  const grossProfit = new Array(TN);
+  const grossMarginPct = new Array(TN);
+  const opex = new Array(TN);
+  const ebitda = new Array(TN);
+  const ebitdaPct = new Array(TN);
+  const netIncome = new Array(TN);
+  const netIncomePct = new Array(TN);
+  const cashBalance = new Array(TN);
+
+  const fmCfg = bmi.financial_model || {};
+  const addlOpex = Object.values(fmCfg.additional_opex || {}).reduce((s, v) => s + v, 0);
+  const taxRate = fmCfg.effective_tax_rate || 0.21;
+  let cumCash = fmCfg.beginning_cash || 0;
+  // Start cumulative cash from actuals
+  if (fm && fm.cash_flow && fm.cash_flow.cash_balance) {
+    cumCash = fm.cash_flow.cash_balance[ci] || 0;
+  }
+
+  let breakEvenMonth = null;
+  let peakMarginPct = -Infinity;
+
+  for (let i = 0; i < TN; i++) {
+    totalRev[i] = voiceRev[i] + smsRev[i] + webchatRev[i];
+    totalCogs[i] = voiceCogs[i] + smsCogs[i] + webchatCogs[i];
+    grossProfit[i] = totalRev[i] - totalCogs[i];
+    grossMarginPct[i] = totalRev[i] > 0 ? grossProfit[i] / totalRev[i] : 0;
+    opex[i] = cxCost[i] + addlOpex;
+    ebitda[i] = grossProfit[i] - opex[i];
+    ebitdaPct[i] = totalRev[i] > 0 ? ebitda[i] / totalRev[i] : 0;
+    const preTax = ebitda[i];
+    const tax = preTax > 0 ? preTax * taxRate : 0;
+    netIncome[i] = preTax - tax;
+    netIncomePct[i] = totalRev[i] > 0 ? netIncome[i] / totalRev[i] : 0;
+    if (i > ci) cumCash += netIncome[i];
+    cashBalance[i] = cumCash;
+    if (i > ci) {
+      if (!breakEvenMonth && cumCash > 0 && netIncome[i] > 0) breakEvenMonth = i;
+      if (grossMarginPct[i] > peakMarginPct) peakMarginPct = grossMarginPct[i];
+    }
+  }
+
+  // Run-rate ARR = last projected month revenue * 12
+  const lastIdx = TN - 1;
+  const runRateARR = totalRev[lastIdx] * 12;
+
+  // Cumulative net income over projection period
+  let cumNetIncome = 0;
+  for (let i = ci + 1; i < TN; i++) cumNetIncome += netIncome[i];
+
+  return {
+    labels: extLabels, keys: extKeys, totalMonths: TN, ci,
+    voiceRev, voiceCogs, smsRev, smsCogs, webchatRev, webchatCogs,
+    totalRev, totalCogs, grossProfit, grossMarginPct,
+    cxCost, opex, ebitda, ebitdaPct, netIncome, netIncomePct, cashBalance,
+    isProj, runRateARR, breakEvenMonth, cumNetIncome, peakMarginPct, cumCash,
+  };
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SENSITIVITY ANALYSIS — compute tornado chart data
+   ═══════════════════════════════════════════════════════════════════════ */
+function computeSensitivity(baseAssumptions) {
+  const baseResult = projectFinancialModel(baseAssumptions);
+  const baseCumNI = baseResult.cumNetIncome;
+
+  const sensitivities = [
+    { key: 'voice_growth_rate_monthly', label: 'Voice Growth Rate',  delta: 0.02 },
+    { key: 'sms_growth_rate_monthly',   label: 'SMS Growth Rate',    delta: 0.05 },
+    { key: 'monthly_churn_rate',        label: 'Monthly Churn Rate', delta: 0.005, invert: true },
+    { key: 'llm_cost_decline_monthly',  label: 'LLM Cost Decline',   delta: 0.01 },
+    { key: 'llm_cost_multiplier',       label: 'LLM Cost Mult.',     delta: 0.25, invert: true },
+    { key: 'cx_ftes_current',           label: 'CX FTEs',            delta: 1.0,  invert: true },
+    { key: 'new_customers_per_month',   label: 'New Customers/Mo',   delta: 1 },
+    { key: 'cx_cost_per_fte',           label: 'CX Cost/FTE',        delta: 10000, invert: true },
+  ];
+
+  return sensitivities.map(s => {
+    const upAssumptions = { ...baseAssumptions, [s.key]: baseAssumptions[s.key] + s.delta };
+    const downAssumptions = { ...baseAssumptions, [s.key]: baseAssumptions[s.key] - s.delta };
+    const upResult = projectFinancialModel(upAssumptions);
+    const downResult = projectFinancialModel(downAssumptions);
+    const upImpact = upResult.cumNetIncome - baseCumNI;
+    const downImpact = downResult.cumNetIncome - baseCumNI;
+    return {
+      label: s.label,
+      key: s.key,
+      delta: s.delta,
+      upImpact,
+      downImpact,
+      absRange: Math.abs(upImpact) + Math.abs(downImpact),
+    };
+  }).sort((a, b) => b.absRange - a.absRange);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 7: Assumptions & Scenarios
+   ═══════════════════════════════════════════════════════════════════════ */
+function WhatIf() {
+  const bmi = D.base_model_inputs || {};
+  const [scenario, setScenario] = useState('base');
+  const [assumptions, setAssumptions] = useState({
+    voice_growth_rate_monthly: bmi.voice_growth_rate_monthly || 0.05,
+    sms_growth_rate_monthly: bmi.sms_growth_rate_monthly || 0.12,
+    webchat_growth_rate_monthly: bmi.webchat_growth_rate_monthly || 0,
+    new_customers_per_month: bmi.new_customers_per_month || 2,
+    monthly_churn_rate: bmi.monthly_churn_rate || 0.015,
+    churn_threshold: bmi.churn_threshold || 0.30,
+    llm_cost_decline_monthly: bmi.llm_cost_decline_monthly || 0.02,
+    llm_cost_multiplier: 1.0,
+    cx_ftes_current: bmi.cx_ftes_current || 3.0,
+    cx_fte_ramp_rate: bmi.cx_fte_ramp_rate || 1.0,
+    cx_cost_per_fte: bmi.cx_cost_per_fte || 55000,
+    cx_voice_pct: (bmi.overhead_allocation || {}).voice_pct || 0.80,
+  });
+
+  const setA = (key, val) => {
+    setAssumptions(prev => ({ ...prev, [key]: val }));
+    setScenario('custom');
+  };
+
+  const scenarioDefs = {
+    base:       { label: 'Base Case',      overrides: {} },
+    llm_up:     { label: 'LLM +25%',       overrides: { llm_cost_multiplier: 1.25 } },
+    vol_up:     { label: 'Volume +50%',     overrides: { voice_growth_rate_monthly: 0.08, sms_growth_rate_monthly: 0.18 } },
+    llm_down:   { label: 'LLM \u221230%',  overrides: { llm_cost_multiplier: 0.70, llm_cost_decline_monthly: 0.03 } },
+    worst_case: { label: 'Worst Case',      overrides: { llm_cost_multiplier: 1.50, monthly_churn_rate: 0.025, new_customers_per_month: 1 } },
+  };
+
+  const applyScenario = key => {
+    setScenario(key);
+    const base = {
+      voice_growth_rate_monthly: bmi.voice_growth_rate_monthly || 0.05,
+      sms_growth_rate_monthly: bmi.sms_growth_rate_monthly || 0.12,
+      webchat_growth_rate_monthly: bmi.webchat_growth_rate_monthly || 0,
+      new_customers_per_month: bmi.new_customers_per_month || 2,
+      monthly_churn_rate: bmi.monthly_churn_rate || 0.015,
+      churn_threshold: bmi.churn_threshold || 0.30,
+      llm_cost_decline_monthly: bmi.llm_cost_decline_monthly || 0.02,
+      llm_cost_multiplier: 1.0,
+      cx_ftes_current: bmi.cx_ftes_current || 3.0,
+      cx_fte_ramp_rate: bmi.cx_fte_ramp_rate || 1.0,
+      cx_cost_per_fte: bmi.cx_cost_per_fte || 55000,
+      cx_voice_pct: (bmi.overhead_allocation || {}).voice_pct || 0.80,
+    };
+    setAssumptions({ ...base, ...(scenarioDefs[key].overrides || {}) });
+  };
+
+  const proj = useMemo(() => projectFinancialModel(assumptions), [assumptions]);
+  const sensitivity = useMemo(() => computeSensitivity(assumptions), [assumptions]);
+
+  const projChartRef = useRef(null);
+  const ci = proj.ci;
+  const TN = proj.totalMonths;
+
+  // Projection chart — actuals solid, projected dashed
+  useChart(projChartRef, () => {
+    const projStartIdx = ci + 1;
+    const actualsRev = proj.totalRev.map((v, i) => i <= ci ? v : null);
+    const projectedRev = proj.totalRev.map((v, i) => i >= ci ? v : null);
+    const actualsCogs = proj.totalCogs.map((v, i) => i <= ci ? v : null);
+    const projectedCogs = proj.totalCogs.map((v, i) => i >= ci ? v : null);
+    const marginLine = proj.grossMarginPct.map(v => v);
+
+    return {
+      type: 'line',
+      data: {
+        labels: proj.labels.slice(0, TN),
+        datasets: [
+          { label: 'Revenue (Actual)', data: actualsRev, borderColor: C.navy, backgroundColor: 'transparent', borderWidth: 2, tension: .3, pointRadius: 2 },
+          { label: 'Revenue (Proj)', data: projectedRev, borderColor: C.navy, backgroundColor: 'transparent', borderWidth: 2, borderDash: [6, 3], tension: .3, pointRadius: 1.5 },
+          { label: 'COGS (Actual)', data: actualsCogs, borderColor: C.red, backgroundColor: 'transparent', borderWidth: 1.5, tension: .3, pointRadius: 1.5 },
+          { label: 'COGS (Proj)', data: projectedCogs, borderColor: C.red, backgroundColor: 'transparent', borderWidth: 1.5, borderDash: [6, 3], tension: .3, pointRadius: 1 },
+          { label: 'Gross Margin %', data: marginLine, borderColor: C.green, backgroundColor: 'transparent', borderWidth: 1.5, tension: .3, yAxisID: 'y1', pointRadius: 1 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          annotation: { annotations: {
+            projLine: { type: 'line', xMin: ci + 0.5, xMax: ci + 0.5, borderColor: '#a8a29e', borderDash: [6, 3], borderWidth: 1.5,
+              label: { display: true, content: 'Projected \u2192', position: 'start', backgroundColor: 'transparent', color: '#a8a29e', font: { size: 9, style: 'italic' } }
+            }
+          }}
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxRotation: 45, font: { size: 9 } } },
+          y: { beginAtZero: true, ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } },
+          y1: { position: 'right', min: 0, max: 1, ticks: { callback: v => (v*100).toFixed(0) + '%' }, grid: { drawOnChartArea: false } }
+        }
+      }
+    };
+  }, [proj]);
+
+  // Format helpers for assumption sliders
+  const fmtAVal = (key, val) => {
+    const fmt = { pct: v => (v * 100).toFixed(1) + '%', mult: v => v.toFixed(2) + 'x', int: v => v.toFixed(0), num: v => v.toFixed(1), usd: v => '$' + v.toLocaleString() };
+    const ranges = D.config?.assumption_ranges || {};
+    const f = ranges[key]?.format || 'num';
+    return (fmt[f] || fmt.num)(val);
+  };
+
+  const groups = [
+    { key: 'growth', title: 'Growth & Volume', fields: ['voice_growth_rate_monthly', 'sms_growth_rate_monthly', 'webchat_growth_rate_monthly', 'new_customers_per_month'] },
+    { key: 'retention', title: 'Retention', fields: ['monthly_churn_rate', 'churn_threshold'] },
+    { key: 'cost', title: 'Cost Trajectory', fields: ['llm_cost_decline_monthly', 'llm_cost_multiplier'] },
+    { key: 'staffing', title: 'Staffing', fields: ['cx_ftes_current', 'cx_fte_ramp_rate', 'cx_cost_per_fte', 'cx_voice_pct'] },
+  ];
+
+  // Assumption ranges from config (with fallbacks)
+  const ranges = {
+    voice_growth_rate_monthly:  { min: -0.05, max: 0.15, step: 0.005, label: 'Voice Growth (Monthly %)' },
+    sms_growth_rate_monthly:    { min: 0.05,  max: 0.30, step: 0.01,  label: 'SMS Growth (Monthly %)' },
+    webchat_growth_rate_monthly:{ min: 0.00,  max: 0.20, step: 0.01,  label: 'Webchat Growth (Monthly %)' },
+    new_customers_per_month:    { min: 0,     max: 10,   step: 1,     label: 'New Customers / Month' },
+    monthly_churn_rate:         { min: 0.00,  max: 0.05, step: 0.005, label: 'Monthly Churn Rate' },
+    churn_threshold:            { min: 0.10,  max: 0.50, step: 0.05,  label: 'Churn Threshold (Survival)' },
+    llm_cost_decline_monthly:   { min: 0.00,  max: 0.05, step: 0.005, label: 'LLM Cost Decline (Monthly %)' },
+    llm_cost_multiplier:        { min: 0.50,  max: 2.00, step: 0.05,  label: 'LLM Cost Multiplier' },
+    cx_ftes_current:            { min: 2.0,   max: 8.0,  step: 0.5,   label: 'CX FTEs (Current)' },
+    cx_fte_ramp_rate:           { min: 0.0,   max: 2.0,  step: 0.5,   label: 'CX FTE Ramp (FTEs/Year)' },
+    cx_cost_per_fte:            { min: 40000,  max: 80000, step: 5000, label: 'Cost per FTE (Annual)' },
+    cx_voice_pct:               { min: 0.50,  max: 1.00, step: 0.05,  label: 'CX Voice Allocation %' },
+  };
+
+  const pkgs = bmi.voice_packages || {};
+
+  // Determine which projected months to show in the P&L table
+  const plMonths = [];
+  for (let i = 0; i < TN; i++) {
+    if (i >= ci - 2) plMonths.push(i);
+  }
+
+  // Tornado chart max scale
+  const tornadoMax = sensitivity.length > 0 ? Math.max(...sensitivity.map(s => Math.max(Math.abs(s.upImpact), Math.abs(s.downImpact)))) : 1;
+
+  return (
+    <div>
+      <div className="info-banner">
+        Full 24-month financial projection engine. Adjust assumptions on the left \u2014 the entire P&L recalculates instantly.
+        Actuals through {D.labels[ci]}; projection through {proj.labels[TN - 1]}.
+      </div>
+
+      <div className="wb-section">Scenario Presets</div>
+      <div className="scenario-bar">
+        {Object.entries(scenarioDefs).map(([k, v]) => (
+          <button key={k} className={`scenario-btn ${scenario === k ? 'active' : ''}`} onClick={() => applyScenario(k)}>
+            {v.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="assumptions-layout">
+        {/* ── LEFT: Assumptions Panel ──────────────────────── */}
+        <div className="panel assumptions-panel">
+          <div className="panel-title">Model Assumptions</div>
+          {groups.map(g => (
+            <div key={g.key}>
+              <div className="assumption-group-title">{g.title}</div>
+              {g.fields.map(key => {
+                const r = ranges[key];
+                if (!r) return null;
+                return (
+                  <div key={key} className="assumption-row">
+                    <label>{r.label}</label>
+                    <div className="ctrl">
+                      <input type="range" min={r.min} max={r.max} step={r.step} value={assumptions[key]}
+                        onChange={e => setA(key, Number(e.target.value))} />
+                      <span className="val">{fmtAVal(key, assumptions[key])}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+
+          <div className="assumption-group-title">Pricing (Current Tiers)</div>
+          <div className="pricing-read-only">
+            {Object.entries(pkgs).map(([name, p]) => (
+              <div key={name} className="pkg">
+                <span>{name}</span>
+                <span>${p.monthly_price?.toLocaleString()}/mo \u00B7 {p.included_calls} calls</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ── RIGHT: Live P&L + Chart ─────────────────────── */}
+        <div>
+          {/* Key Metrics Strip */}
+          <div className="key-metrics">
+            <div className="key-metric">
+              <div className="km-label">Run-Rate ARR</div>
+              <div className="km-value">{fmtUSD(proj.runRateARR)}</div>
+            </div>
+            <div className="key-metric">
+              <div className="km-label">Break-Even Month</div>
+              <div className="km-value">{proj.breakEvenMonth ? proj.labels[proj.breakEvenMonth] : 'Already'}</div>
+            </div>
+            <div className="key-metric">
+              <div className="km-label">Cumulative Cash</div>
+              <div className={`km-value ${proj.cumCash >= 0 ? 'pos' : 'neg'}`}>{fmtUSD(proj.cumCash)}</div>
+            </div>
+            <div className="key-metric">
+              <div className="km-label">Peak Gross Margin</div>
+              <div className={`km-value ${marginClass(proj.peakMarginPct * 100)}`}>{(proj.peakMarginPct * 100).toFixed(1)}%</div>
+            </div>
+            <div className="key-metric">
+              <div className="km-label">24-Mo Cum. Net Income</div>
+              <div className={`km-value ${proj.cumNetIncome >= 0 ? 'pos' : 'neg'}`}>{fmtUSD(proj.cumNetIncome)}</div>
+            </div>
+          </div>
+
+          {/* Projection Chart */}
+          <div className="panel">
+            <div className="panel-title">Revenue, COGS & Margin Projection</div>
+            <div className="chart-wrap" style={{height: '300px'}}><canvas ref={projChartRef} /></div>
+          </div>
+
+          {/* Projected P&L Table */}
+          <div className="wb-section">Projected Income Statement</div>
+          <div className="proj-pl-wrap">
+            <table className="proj-pl">
+              <thead>
+                <tr>
+                  <th>Line Item</th>
+                  {plMonths.map(i => (
+                    <th key={i} className={i > ci ? 'proj-col' : 'actual-col'}>{proj.labels[i]}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="row-section"><td>Revenue</td>{plMonths.map(i => <td key={i} />)}</tr>
+                <tr className="row-indent"><td>Voice</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.voiceRev[i])}</td>)}</tr>
+                <tr className="row-indent"><td>SMS</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.smsRev[i])}</td>)}</tr>
+                <tr className="row-indent"><td>Webchat</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.webchatRev[i])}</td>)}</tr>
+                <tr className="row-total"><td>Total Revenue</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.totalRev[i])}</td>)}</tr>
+                <tr className="row-section"><td>COGS</td>{plMonths.map(i => <td key={i} />)}</tr>
+                <tr className="row-indent"><td>Voice COGS</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.voiceCogs[i])}</td>)}</tr>
+                <tr className="row-indent"><td>SMS COGS</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.smsCogs[i])}</td>)}</tr>
+                <tr className="row-indent"><td>Webchat COGS</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.webchatCogs[i])}</td>)}</tr>
+                <tr className="row-total"><td>Total COGS</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.totalCogs[i])}</td>)}</tr>
+                <tr className="row-total"><td>Gross Profit</td>{plMonths.map(i => <td key={i} className={`${i > ci ? 'proj-col' : ''} ${proj.grossProfit[i] >= 0 ? 'pos' : 'neg'}`}>{fmtUSD(proj.grossProfit[i])}</td>)}</tr>
+                <tr className="row-pct"><td>Gross Margin %</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{(proj.grossMarginPct[i] * 100).toFixed(1)}%</td>)}</tr>
+                <tr className="row-section"><td>Operating Expenses</td>{plMonths.map(i => <td key={i} />)}</tr>
+                <tr className="row-indent"><td>CX Staffing</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.cxCost[i])}</td>)}</tr>
+                <tr className="row-total"><td>Total OpEx</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{fmtUSD(proj.opex[i])}</td>)}</tr>
+                <tr className="row-total"><td>EBITDA</td>{plMonths.map(i => <td key={i} className={`${i > ci ? 'proj-col' : ''} ${proj.ebitda[i] >= 0 ? 'pos' : 'neg'}`}>{fmtUSD(proj.ebitda[i])}</td>)}</tr>
+                <tr className="row-pct"><td>EBITDA %</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{(proj.ebitdaPct[i] * 100).toFixed(1)}%</td>)}</tr>
+                <tr className="row-total"><td>Net Income</td>{plMonths.map(i => <td key={i} className={`${i > ci ? 'proj-col' : ''} ${proj.netIncome[i] >= 0 ? 'pos' : 'neg'}`}>{fmtUSD(proj.netIncome[i])}</td>)}</tr>
+                <tr className="row-pct"><td>Net Margin %</td>{plMonths.map(i => <td key={i} className={i > ci ? 'proj-col' : ''}>{(proj.netIncomePct[i] * 100).toFixed(1)}%</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Sensitivity Tornado Chart */}
+          <div className="wb-section">Sensitivity Analysis (24-Mo Cumulative Net Income Impact)</div>
+          <div className="panel">
+            <div className="footnote" style={{marginBottom: '.5rem', marginTop: 0}}>
+              Each bar shows the impact of varying one assumption by \u00B11 unit (e.g., growth \u00B12%, churn \u00B10.5%) while holding others constant.
+            </div>
+            {sensitivity.map(s => {
+              const negW = tornadoMax > 0 ? Math.abs(Math.min(s.upImpact, s.downImpact)) / tornadoMax * 50 : 0;
+              const posW = tornadoMax > 0 ? Math.abs(Math.max(s.upImpact, s.downImpact)) / tornadoMax * 50 : 0;
+              const negVal = Math.min(s.upImpact, s.downImpact);
+              const posVal = Math.max(s.upImpact, s.downImpact);
+              return (
+                <div key={s.key} className="tornado-bar">
+                  <span className="tornado-label">{s.label}</span>
+                  <span className="tornado-value tv-left">{negVal < 0 ? '\u2212' : '+'}{fmtUSD(Math.abs(negVal))}</span>
+                  <div className="tornado-track">
+                    <div className="tornado-neg" style={{width: negW + '%'}} />
+                    <div className="tornado-pos" style={{width: posW + '%'}} />
+                  </div>
+                  <span className="tornado-value tv-right">{posVal >= 0 ? '+' : '\u2212'}{fmtUSD(Math.abs(posVal))}</span>
+                </div>
+              );
+            })}
+          </div>
+          <div className="footnote">Sensitivity ranked by total impact range. Green (right) = positive impact on cumulative net income; Red (left) = negative impact.</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TAB 7: Variance & Forecasting
+   ═══════════════════════════════════════════════════════════════════════ */
+function Variance() {
+  const labels = D.labels;
+  const m = D.monthly;
+  const v = D.variance;
+  const ci = D.current_month_idx;
+  const growthRef = useRef(null);
+  const logoRef = useRef(null);
+  const forecastRef = useRef(null);
+
+  useChart(growthRef, () => ({
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Voice MoM', data: v.voice_mom_growth, borderColor: C.navy, backgroundColor: 'transparent', tension: .3 },
+        { label: 'SMS MoM', data: v.sms_mom_growth, borderColor: C.teal, backgroundColor: 'transparent', tension: .3 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        annotation: { annotations: { zero: { type: 'line', yMin: 0, yMax: 0, borderColor: '#d6d3d1', borderWidth: 1 }, ...projSplitAnnotation } }
+      },
+      scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => (v*100).toFixed(0) + '%' }, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  useChart(logoRef, () => ({
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Voice', data: D.voice_detail.live_logos, backgroundColor: C.navyA, stack: 's' },
+        { label: 'SMS', data: D.sms_detail.active_clients, backgroundColor: C.tealA, stack: 's' },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: { x: { grid: { display: false } }, y: { stacked: true, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  const t3Rev = (m.total_revenue.slice(Math.max(0,ci-2), ci+1).reduce((a,b)=>a+b,0)) / Math.min(3, ci+1);
+  const t3Cogs = (m.total_cogs.slice(Math.max(0,ci-2), ci+1).reduce((a,b)=>a+b,0)) / Math.min(3, ci+1);
+  const t3Margin = t3Rev > 0 ? (t3Rev - t3Cogs) / t3Rev : 0;
+
+  const momVals = v.voice_mom_growth.filter((g, i) => i > 0 && g !== 0 && D.voice_detail.actual_calls[i] > 0);
+  const avgMom = momVals.length ? momVals.reduce((a,b)=>a+b,0) / momVals.length : 0.05;
+  const peakMom = momVals.length ? Math.max(...momVals) : 0.10;
+
+  const projLabels = [];
+  const projC = [], projB = [], projA = [];
+  for (let p = 1; p <= 6; p++) {
+    const mi = ci + p;
+    projLabels.push(mi < labels.length ? labels[mi] : '+' + p + 'mo');
+    projC.push(t3Rev);
+    projB.push(t3Rev * Math.pow(1 + avgMom, p));
+    projA.push(t3Rev * Math.pow(1 + peakMom, p));
+  }
+
+  useChart(forecastRef, () => ({
+    type: 'line',
+    data: {
+      labels: projLabels,
+      datasets: [
+        { label: 'Conservative (plateau)', data: projC, borderColor: C.stone, backgroundColor: 'transparent', borderDash: [4,2], tension: .3 },
+        { label: 'Base (avg MoM)', data: projB, borderColor: C.navy, backgroundColor: 'rgba(30,58,95,.05)', fill: true, tension: .3 },
+        { label: 'Aggressive (peak MoM)', data: projA, borderColor: C.green, backgroundColor: 'transparent', borderDash: [4,2], tension: .3 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: { x: { grid: { display: false } }, y: { ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } } }
+    }
+  }), []);
+
+  return (
+    <div>
+      <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+        <KPI label="Trailing 3-Mo Avg Rev" value={fmtUSD(t3Rev)} />
+        <KPI label="Trailing 3-Mo Avg COGS" value={fmtUSD(t3Cogs)} />
+        <KPI label="Trailing 3-Mo Margin" value={fmtPct(t3Margin)} className={marginClass(t3Margin * 100)} />
+        <KPI label="Avg Voice MoM" value={fmtPct(avgMom)} />
+        <KPI label="Peak Voice MoM" value={fmtPct(peakMom)} />
+      </div>
+
+      <div className="wb-section">Growth Trajectory</div>
+      <div className="grid gc2">
+        <div className="panel">
+          <div className="panel-title">MoM Growth Rate</div>
+          <div className="chart-wrap" style={{height:'240px'}}><canvas ref={growthRef} /></div>
+        </div>
+        <div className="panel">
+          <div className="panel-title">Logo Ramp</div>
+          <div className="chart-wrap" style={{height:'240px'}}><canvas ref={logoRef} /></div>
+        </div>
+      </div>
+
+      <div className="wb-section">6-Month Revenue Run-Rate</div>
+      <div className="panel">
+        <div className="chart-wrap" style={{height:'280px'}}><canvas ref={forecastRef} /></div>
+      </div>
+      <div className="footnote">Conservative = trailing 3-month average held flat. Base = trailing avg MoM growth compounded. Aggressive = peak observed MoM compounded. Not a forecast; illustrative scenarios only.</div>
+
+      {D.projection_assumptions && (() => {
+        const pa = D.projection_assumptions;
+        const custUtils = pa.per_customer_utilization || {};
+        const custNames = Object.keys(custUtils);
+        return (
+          <React.Fragment>
+            <div className="wb-section">Projection Assumptions</div>
+            <div className="grid gc2">
+              <div className="panel">
+                <div className="panel-title">Model Parameters (from unified-financial-config.json)</div>
+                <M label="Book Avg Utilization" value={fmtPct(pa.book_avg_utilization)} />
+                <M label="Volume Growth (MoM)" value={fmtPct(pa.volume_growth_monthly)} />
+                <M label="LLM Cost Decline (MoM)" value={fmtPct(pa.llm_cost_decline_monthly)} />
+                <M label="Monthly Churn Rate" value={fmtPct(pa.monthly_churn_rate)} />
+                <M label="New Customers / Month" value={String(pa.new_customers_per_month)} />
+                <M label="Activation Lag" value={pa.activation_lag_months + ' months'} />
+                <div style={{height: '.5rem'}} />
+                <M label="Base Vapi CPC" value={fmtUSD4(pa.base_vapi_cpc)} />
+                <M label="Base LLM CPC" value={fmtUSD4(pa.base_llm_cpc)} />
+                <M label="Vapi Actuals Used" value={pa.vapi_actual_cpc_used ? 'Yes (Mar \'26)' : 'No (config fallback)'} />
+                <div style={{height: '.5rem'}} />
+                <div className="panel-title" style={{marginTop: '.5rem'}}>Projected CPC by Month</div>
+                {pa.projected_cpc_by_month.map((cpc, i) =>
+                  cpc > 0 ? <M key={i} label={D.labels[i]} value={fmtUSD4(cpc)} /> : null
+                )}
+              </div>
+              <div className="panel">
+                <div className="panel-title">Per-Customer Trailing Utilization (top 20)</div>
+                <table className="data-table" style={{fontSize: '11px', width: '100%'}}>
+                  <thead><tr><th style={{textAlign:'left'}}>Customer</th><th style={{textAlign:'right'}}>Utilization</th></tr></thead>
+                  <tbody>
+                    {custNames.slice(0, 20).map(name => (
+                      <tr key={name}>
+                        <td>{name}</td>
+                        <td style={{textAlign:'right'}}>{fmtPct(custUtils[name])}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {custNames.length > 20 && <div className="footnote">+ {custNames.length - 20} more</div>}
+              </div>
+            </div>
+          </React.Fragment>
+        );
+      })()}
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   FINANCIAL MODEL (Tab 8)
+   ═══════════════════════════════════════════════════════════════════════ */
+function FinancialModel() {
+  const fm = D.financial_model;
+  if (!fm) return <div className="panel"><p>No financial model data. Re-run fetch-cogs-data.py.</p></div>;
+  const is_ = fm.income_statement;
+  const cf = fm.cash_flow;
+  const labels = D.labels;
+  const isProj = D.is_projected;
+  const ci = D.current_month_idx;
+  const wcd = D.webchat_detail;
+
+  // Sub-tab state for per-channel views
+  const FM_VIEWS = [
+    { id: 'platform', label: 'Platform (Combined)' },
+    { id: 'voice', label: 'Voice' },
+    { id: 'sms', label: 'SMS' },
+    { id: 'webchat', label: 'Webchat' },
+  ];
+  const [fmView, setFmView] = useState('platform');
+
+  // Accounting formatter: parenthetical negatives
+  const fmtAcct = v => {
+    if (v == null || v === 0) return '\u2014';
+    const abs = Math.abs(v);
+    const s = '$' + abs.toLocaleString('en-US', {maximumFractionDigits: 0});
+    return v < 0 ? '(' + s + ')' : s;
+  };
+  const fmtAcctPct = v => {
+    if (v == null) return '\u2014';
+    return (v * 100).toFixed(1) + '%';
+  };
+
+  // Find first month with revenue for trimming
+  const firstActive = is_.revenue.findIndex(v => v > 0);
+  const visStart = Math.max(0, firstActive);
+
+  // Negate helper: returns array with sign flipped (for display of cost rows)
+  const neg = arr => arr.map(v => -v);
+
+  // Collapsible group state
+  const [expanded, setExpanded] = useState({});
+  const toggle = g => setExpanded(prev => ({ ...prev, [g]: !prev[g] }));
+
+  // LedgerTable sub-component with toggle/group support
+  function LedgerTable({ title, rows, exportName }) {
+    const fname = 'HOAi_COGS_' + (exportName || title).replace(/[^a-zA-Z0-9]/g, '_')
+      + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+    return (
+      <React.Fragment>
+        <div className="wb-section wb-section-row">
+          <span>{title}</span>
+          <button className="export-btn" onClick={() => exportCSV(rows, labels, visStart, fname)}>
+            &darr; CSV
+          </button>
+        </div>
+        <div className="fm-ledger-wrap">
+          <table className="fm-ledger">
+            <thead>
+              <tr>
+                <th></th>
+                {labels.slice(visStart).map((l, idx) => {
+                  const i = idx + visStart;
+                  let cls = '';
+                  if (i === ci) cls = 'current';
+                  else if (isProj[i]) cls = 'proj';
+                  return <th key={i} className={cls}>{l}</th>;
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, ri) => {
+                // Hide grouped rows when collapsed
+                if (row.group && !expanded[row.group]) return null;
+                const cls = (row.style || '') +
+                  (row.toggle ? ' fm-toggle' : '') +
+                  (row.group ? ' fm-indent-2' : '');
+                const arrow = row.toggle ? (expanded[row.toggle] ? '\u25BC ' : '\u25B6 ') : '';
+                return (
+                  <tr key={ri} className={cls} onClick={row.toggle ? () => toggle(row.toggle) : undefined}>
+                    <td>{arrow}{row.label}</td>
+                    {row.data.slice(visStart).map((v, idx) => {
+                      const i = idx + visStart;
+                      let tdCls = '';
+                      if (i === ci) tdCls = 'current';
+                      else if (isProj[i]) tdCls = 'proj';
+                      const formatted = row.fmt ? row.fmt(v) : fmtAcct(v);
+                      const isNeg = typeof v === 'number' && v < 0;
+                      return <td key={i} className={tdCls + (isNeg ? ' negative' : '')}>{formatted}</td>;
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </React.Fragment>
+    );
+  }
+
+  // Derive webchat sub-components from webchat_detail
+  const N = labels.length;
+  const wcLlm = wcd ? wcd.sessions.map(s => s * (wcd.unit_costs?.llm || 0.04)) : new Array(N).fill(0);
+  const wcPlat = wcd ? wcd.sessions.map(s => s * (wcd.unit_costs?.platform || 0.01)) : new Array(N).fill(0);
+
+  // Fully-loaded channel P&L helper arrays
+  const voiceFlCost = is_.voice_cogs.map((v, i) => v + (is_.cx_voice_alloc ? is_.cx_voice_alloc[i] : 0));
+  const voiceFlMargin = is_.voice_revenue.map((r, i) => r - voiceFlCost[i]);
+  const voiceFlMarginPct = is_.voice_revenue.map((r, i) => r > 0 ? voiceFlMargin[i] / r : 0);
+  const smsFlCost = is_.sms_cogs.map((v, i) => v + (is_.cx_sms_alloc ? is_.cx_sms_alloc[i] : 0));
+  const smsFlMargin = is_.sms_revenue.map((r, i) => r - smsFlCost[i]);
+  const smsFlMarginPct = is_.sms_revenue.map((r, i) => r > 0 ? smsFlMargin[i] / r : 0);
+  const wcFlCost = is_.webchat_cogs.map((v, i) => v + (is_.cx_webchat_alloc ? is_.cx_webchat_alloc[i] : 0));
+  const wcFlMargin = is_.webchat_revenue.map((r, i) => r - wcFlCost[i]);
+  const wcFlMarginPct = is_.webchat_revenue.map((r, i) => r > 0 ? wcFlMargin[i] / r : 0);
+  const totalFlCost = voiceFlCost.map((v, i) => v + smsFlCost[i] + wcFlCost[i]);
+  const totalFlMargin = is_.revenue.map((r, i) => r - totalFlCost[i]);
+  const totalFlMarginPct = is_.revenue.map((r, i) => r > 0 ? totalFlMargin[i] / r : 0);
+
+  // Income Statement row definitions (with collapsible COGS drill-down)
+  const isRows = [
+    { label: 'Revenue', data: is_.revenue, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Voice Revenue', data: is_.voice_revenue, style: 'fm-indent' },
+    { label: 'SMS Revenue', data: is_.sms_revenue, style: 'fm-indent' },
+    { label: 'Webchat (Free)', data: is_.webchat_revenue, style: 'fm-indent' },
+    { label: 'Total Revenue', data: is_.revenue, style: 'fm-subtotal' },
+    { label: 'Cost of Revenue', data: is_.cogs, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Voice COGS', data: neg(is_.voice_cogs), style: 'fm-indent', toggle: 'voice-cogs' },
+    ...(is_.voice_cogs_vapi ? [
+      { label: 'Vapi Platform (STT+TTS)', data: neg(is_.voice_cogs_vapi), group: 'voice-cogs' },
+      { label: 'OpenAI LLM', data: neg(is_.voice_cogs_llm), group: 'voice-cogs' },
+      { label: 'Twilio Transport', data: neg(is_.voice_cogs_twilio), group: 'voice-cogs' },
+      { label: 'Infra (Deepgram+Cartesia)', data: neg(is_.voice_cogs_infra), group: 'voice-cogs' },
+    ] : []),
+    { label: 'SMS COGS', data: neg(is_.sms_cogs), style: 'fm-indent', toggle: 'sms-cogs' },
+    ...(is_.sms_cogs_twoway ? [
+      { label: 'Two-Way Messaging', data: neg(is_.sms_cogs_twoway), group: 'sms-cogs' },
+      { label: 'Broadcast Delivery', data: neg(is_.sms_cogs_bcast), group: 'sms-cogs' },
+      { label: 'A2P Carrier Fees', data: neg(is_.sms_cogs_a2p), group: 'sms-cogs' },
+      { label: 'Fixed Monthly (TF/10DLC)', data: neg(is_.sms_cogs_fixed), group: 'sms-cogs' },
+      { label: 'LLM (per AI msg)', data: neg(is_.sms_cogs_llm), group: 'sms-cogs' },
+    ] : []),
+    { label: 'Webchat COGS', data: neg(is_.webchat_cogs), style: 'fm-indent', toggle: 'wc-cogs' },
+    { label: 'LLM per Session', data: neg(wcLlm), group: 'wc-cogs' },
+    { label: 'Platform per Session', data: neg(wcPlat), group: 'wc-cogs' },
+    { label: 'Total COGS', data: neg(is_.cogs), style: 'fm-subtotal' },
+    { label: 'Gross Profit', data: is_.gross_profit, style: 'fm-subtotal' },
+    { label: 'Gross Margin %', data: is_.gross_margin_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'Operating Expenses', data: is_.total_opex, style: 'fm-section-header', fmt: () => '' },
+    { label: 'CX Staffing', data: neg(is_.opex_cx), style: 'fm-indent', toggle: 'cx-alloc' },
+    ...(is_.cx_voice_alloc ? [
+      { label: 'Voice Allocation (80%)', data: neg(is_.cx_voice_alloc), group: 'cx-alloc' },
+      { label: 'SMS Allocation (15%)', data: neg(is_.cx_sms_alloc), group: 'cx-alloc' },
+      { label: 'Webchat Allocation (5%)', data: neg(is_.cx_webchat_alloc), group: 'cx-alloc' },
+    ] : []),
+    { label: 'Platform & Tools', data: neg(is_.opex_additional), style: 'fm-indent' },
+    { label: 'Total OpEx', data: neg(is_.total_opex), style: 'fm-subtotal' },
+    { label: 'EBITDA', data: is_.ebitda, style: 'fm-subtotal-major' },
+    { label: 'EBITDA Margin %', data: is_.ebitda_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'D&A', data: neg(is_.depreciation), style: '' },
+    { label: 'EBIT', data: is_.ebit, style: 'fm-subtotal' },
+    { label: 'Tax (21%)', data: neg(is_.tax), style: '' },
+    { label: 'Net Income', data: is_.net_income, style: 'fm-subtotal-major' },
+    { label: 'Net Margin %', data: is_.net_income_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+  ];
+
+  // Cash Flow row definitions
+  const cfRows = [
+    { label: 'Operating Activities', data: cf.net_income, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Net Income', data: cf.net_income, style: 'fm-indent' },
+    { label: '+ Depreciation', data: cf.depreciation, style: 'fm-indent' },
+    { label: '\u2013 \u0394 Accounts Receivable', data: neg(cf.delta_ar), style: 'fm-indent' },
+    { label: '+ \u0394 Accounts Payable', data: cf.delta_ap, style: 'fm-indent' },
+    { label: 'Operating Cash Flow', data: cf.operating_cf, style: 'fm-subtotal' },
+    { label: 'Investing Activities', data: cf.capex, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Capital Expenditures', data: neg(cf.capex), style: 'fm-indent' },
+    { label: 'Free Cash Flow', data: cf.fcf, style: 'fm-subtotal-major' },
+    { label: 'Cumulative Cash', data: cf.cash_balance, style: 'fm-subtotal-major' },
+  ];
+
+  // Fully-Loaded Channel P&L rows
+  const flRows = [
+    { label: 'Voice', data: is_.voice_revenue, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Revenue', data: is_.voice_revenue, style: 'fm-indent' },
+    { label: 'Direct COGS', data: neg(is_.voice_cogs), style: 'fm-indent' },
+    { label: 'CX Allocation', data: neg(is_.cx_voice_alloc || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Fully-Loaded Margin', data: voiceFlMargin, style: 'fm-subtotal' },
+    { label: 'Margin %', data: voiceFlMarginPct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'SMS', data: is_.sms_revenue, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Revenue', data: is_.sms_revenue, style: 'fm-indent' },
+    { label: 'Direct COGS', data: neg(is_.sms_cogs), style: 'fm-indent' },
+    { label: 'CX Allocation', data: neg(is_.cx_sms_alloc || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Fully-Loaded Margin', data: smsFlMargin, style: 'fm-subtotal' },
+    { label: 'Margin %', data: smsFlMarginPct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'Webchat (Free)', data: is_.webchat_revenue, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Revenue', data: is_.webchat_revenue, style: 'fm-indent' },
+    { label: 'Direct COGS', data: neg(is_.webchat_cogs), style: 'fm-indent' },
+    { label: 'CX Allocation', data: neg(is_.cx_webchat_alloc || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Fully-Loaded Margin', data: wcFlMargin, style: 'fm-subtotal' },
+    { label: 'Margin %', data: wcFlMarginPct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'Platform Total', data: is_.revenue, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Total Revenue', data: is_.revenue, style: 'fm-indent' },
+    { label: 'Total Fully-Loaded Cost', data: neg(totalFlCost), style: 'fm-indent' },
+    { label: 'Platform Margin', data: totalFlMargin, style: 'fm-subtotal-major' },
+    { label: 'Margin %', data: totalFlMarginPct, style: 'fm-pct-row', fmt: fmtAcctPct },
+  ];
+
+  // Platform Cost Rollups rows
+  const rollupRows = [
+    { label: 'Twilio Costs', data: is_.platform_twilio_total || new Array(N).fill(0), style: 'fm-section-header', fmt: () => '' },
+    { label: 'Voice Twilio Transport', data: neg(is_.voice_cogs_twilio || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'SMS Twilio (Two-Way + Bcast)', data: neg(is_.sms_twilio_total || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Total Twilio', data: neg(is_.platform_twilio_total || new Array(N).fill(0)), style: 'fm-subtotal' },
+    { label: 'LLM Costs', data: is_.platform_llm_total || new Array(N).fill(0), style: 'fm-section-header', fmt: () => '' },
+    { label: 'Voice LLM (OpenAI)', data: neg(is_.voice_cogs_llm || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'SMS LLM (Anthropic/OpenAI)', data: neg(is_.sms_cogs_llm || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Total LLM', data: neg(is_.platform_llm_total || new Array(N).fill(0)), style: 'fm-subtotal' },
+    { label: 'CX Staffing', data: is_.opex_cx, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Voice (80%)', data: neg(is_.cx_voice_alloc || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'SMS (15%)', data: neg(is_.cx_sms_alloc || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Webchat (5%)', data: neg(is_.cx_webchat_alloc || new Array(N).fill(0)), style: 'fm-indent' },
+    { label: 'Total CX', data: neg(is_.opex_cx), style: 'fm-subtotal' },
+  ];
+
+  // Per-channel IS row definitions
+  const vm = fm.voice_model;
+  const sm = fm.sms_model;
+  const wm = fm.webchat_model;
+
+  const voiceIsRows = vm ? [
+    { label: 'Revenue', data: vm.revenue, style: 'fm-subtotal' },
+    { label: 'Cost of Revenue', data: vm.cogs, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Voice COGS', data: neg(vm.cogs), style: 'fm-indent', toggle: 'v-detail' },
+    { label: 'Vapi Platform (STT+TTS)', data: neg(vm.cogs_vapi), group: 'v-detail' },
+    { label: 'OpenAI LLM', data: neg(vm.cogs_llm), group: 'v-detail' },
+    { label: 'Twilio Transport', data: neg(vm.cogs_twilio), group: 'v-detail' },
+    { label: 'Infra (Deepgram+Cartesia)', data: neg(vm.cogs_infra), group: 'v-detail' },
+    { label: 'Total COGS', data: neg(vm.cogs), style: 'fm-subtotal' },
+    { label: 'Gross Profit', data: vm.gross_profit, style: 'fm-subtotal' },
+    { label: 'Gross Margin %', data: vm.gross_margin_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'Operating Expenses', data: vm.total_opex, style: 'fm-section-header', fmt: () => '' },
+    { label: 'CX Allocation (80%)', data: neg(vm.cx_alloc), style: 'fm-indent' },
+    { label: 'Platform & Tools (allocated)', data: neg(vm.opex_platform), style: 'fm-indent' },
+    { label: 'Total OpEx', data: neg(vm.total_opex), style: 'fm-subtotal' },
+    { label: 'EBITDA', data: vm.ebitda, style: 'fm-subtotal-major' },
+    { label: 'EBITDA Margin %', data: vm.ebitda_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'D&A (allocated)', data: neg(vm.depreciation), style: '' },
+    { label: 'EBIT', data: vm.ebit, style: 'fm-subtotal' },
+    { label: 'Tax (21%)', data: neg(vm.tax), style: '' },
+    { label: 'Net Income', data: vm.net_income, style: 'fm-subtotal-major' },
+    { label: 'Net Margin %', data: vm.net_income_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+  ] : [];
+
+  const smsIsRows = sm ? [
+    { label: 'Revenue', data: sm.revenue, style: 'fm-subtotal' },
+    { label: 'Cost of Revenue', data: sm.cogs, style: 'fm-section-header', fmt: () => '' },
+    { label: 'SMS COGS', data: neg(sm.cogs), style: 'fm-indent', toggle: 's-detail' },
+    { label: 'Two-Way Messaging', data: neg(sm.cogs_twoway), group: 's-detail' },
+    { label: 'Broadcast Delivery', data: neg(sm.cogs_bcast), group: 's-detail' },
+    { label: 'A2P Carrier Fees', data: neg(sm.cogs_a2p), group: 's-detail' },
+    { label: 'Fixed Monthly (TF/10DLC)', data: neg(sm.cogs_fixed), group: 's-detail' },
+    { label: 'LLM (per AI msg)', data: neg(sm.cogs_llm), group: 's-detail' },
+    { label: 'Total COGS', data: neg(sm.cogs), style: 'fm-subtotal' },
+    { label: 'Gross Profit', data: sm.gross_profit, style: 'fm-subtotal' },
+    { label: 'Gross Margin %', data: sm.gross_margin_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'Operating Expenses', data: sm.total_opex, style: 'fm-section-header', fmt: () => '' },
+    { label: 'CX Allocation (15%)', data: neg(sm.cx_alloc), style: 'fm-indent' },
+    { label: 'Platform & Tools (allocated)', data: neg(sm.opex_platform), style: 'fm-indent' },
+    { label: 'Total OpEx', data: neg(sm.total_opex), style: 'fm-subtotal' },
+    { label: 'EBITDA', data: sm.ebitda, style: 'fm-subtotal-major' },
+    { label: 'EBITDA Margin %', data: sm.ebitda_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'D&A (allocated)', data: neg(sm.depreciation), style: '' },
+    { label: 'EBIT', data: sm.ebit, style: 'fm-subtotal' },
+    { label: 'Tax (21%)', data: neg(sm.tax), style: '' },
+    { label: 'Net Income', data: sm.net_income, style: 'fm-subtotal-major' },
+    { label: 'Net Margin %', data: sm.net_income_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+  ] : [];
+
+  const webchatIsRows = wm ? [
+    { label: 'Revenue', data: wm.revenue, style: 'fm-subtotal' },
+    { label: 'Cost of Revenue', data: wm.cogs, style: 'fm-section-header', fmt: () => '' },
+    { label: 'Webchat COGS', data: neg(wm.cogs), style: 'fm-indent', toggle: 'w-detail' },
+    { label: 'LLM per Session', data: neg(wm.cogs_llm), group: 'w-detail' },
+    { label: 'Platform per Session', data: neg(wm.cogs_platform), group: 'w-detail' },
+    { label: 'Total COGS', data: neg(wm.cogs), style: 'fm-subtotal' },
+    { label: 'Gross Profit', data: wm.gross_profit, style: 'fm-subtotal' },
+    { label: 'Gross Margin %', data: wm.gross_margin_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'Operating Expenses', data: wm.total_opex, style: 'fm-section-header', fmt: () => '' },
+    { label: 'CX Allocation (5%)', data: neg(wm.cx_alloc), style: 'fm-indent' },
+    { label: 'Platform & Tools (allocated)', data: neg(wm.opex_platform), style: 'fm-indent' },
+    { label: 'Total OpEx', data: neg(wm.total_opex), style: 'fm-subtotal' },
+    { label: 'EBITDA', data: wm.ebitda, style: 'fm-subtotal-major' },
+    { label: 'EBITDA Margin %', data: wm.ebitda_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+    { label: 'D&A (allocated)', data: neg(wm.depreciation), style: '' },
+    { label: 'EBIT', data: wm.ebit, style: 'fm-subtotal' },
+    { label: 'Tax (21%)', data: neg(wm.tax), style: '' },
+    { label: 'Net Income', data: wm.net_income, style: 'fm-subtotal-major' },
+    { label: 'Net Margin %', data: wm.net_income_pct, style: 'fm-pct-row', fmt: fmtAcctPct },
+  ] : [];
+
+  // Active channel model for dynamic KPI strip
+  const chModel = fmView === 'voice' ? vm : fmView === 'sms' ? sm : fmView === 'webchat' ? wm : null;
+
+  // Charts
+  const ebitdaRef = useRef(null);
+  const fcfRef = useRef(null);
+  const chEbitdaRef = useRef(null);
+
+  useChart(ebitdaRef, () => ({
+    type: 'bar',
+    data: {
+      labels: labels.slice(visStart),
+      datasets: [
+        { label: 'EBITDA', data: is_.ebitda.slice(visStart), backgroundColor: is_.ebitda.slice(visStart).map((v,idx) => isProj[idx+visStart] ? 'rgba(30,58,95,.35)' : C.navyA), yAxisID: 'y' },
+        { label: 'Net Income', data: is_.net_income.slice(visStart), type: 'line', borderColor: C.green, backgroundColor: 'transparent', tension: .3, yAxisID: 'y', pointRadius: 2 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } },
+      }
+    }
+  }), []);
+
+  useChart(fcfRef, () => ({
+    type: 'bar',
+    data: {
+      labels: labels.slice(visStart),
+      datasets: [
+        { label: 'FCF', data: cf.fcf.slice(visStart), backgroundColor: cf.fcf.slice(visStart).map((v,idx) => v < 0 ? 'rgba(153,27,27,.4)' : (isProj[idx+visStart] ? 'rgba(17,94,89,.35)' : C.tealA)), yAxisID: 'y' },
+        { label: 'Cumulative Cash', data: cf.cash_balance.slice(visStart), type: 'line', borderColor: C.navy, backgroundColor: 'transparent', tension: .3, yAxisID: 'y1', pointRadius: 2 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { position: 'left', ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } },
+        y1: { position: 'right', ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { display: false } },
+      }
+    }
+  }), []);
+
+  // Per-channel EBITDA chart (keyed on fmView)
+  useChart(chEbitdaRef, () => {
+    if (!chModel) return { type: 'bar', data: { labels: [], datasets: [] }, options: {} };
+    const chLabel = fmView.charAt(0).toUpperCase() + fmView.slice(1);
+    return {
+      type: 'bar',
+      data: {
+        labels: labels.slice(visStart),
+        datasets: [
+          { label: chLabel + ' EBITDA', data: chModel.ebitda.slice(visStart), backgroundColor: chModel.ebitda.slice(visStart).map((v, idx) => v < 0 ? 'rgba(153,27,27,.4)' : (isProj[idx+visStart] ? 'rgba(30,58,95,.35)' : C.navyA)), yAxisID: 'y' },
+          { label: chLabel + ' Net Income', data: chModel.net_income.slice(visStart), type: 'line', borderColor: C.green, backgroundColor: 'transparent', tension: .3, yAxisID: 'y', pointRadius: 2 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { annotation: { annotations: { ...projSplitAnnotation } } },
+        scales: {
+          x: { grid: { display: false } },
+          y: { ticks: { callback: v => '$' + (v/1000).toFixed(0) + 'k' }, grid: { color: '#f0f0f0' } },
+        }
+      }
+    };
+  }, [fmView]);
+
+  const curEbitda = is_.ebitda[ci];
+  const curNI = is_.net_income[ci];
+  const curFCF = cf.fcf[ci];
+  const cumCash = cf.cash_balance[ci];
+
+  return (
+    <div>
+      {/* Dynamic KPI strip: platform vs channel */}
+      {fmView === 'platform' ? (
+        <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+          <KPI label="EBITDA" value={fmtUSD(curEbitda)} sub={fmtAcctPct(is_.ebitda_pct[ci]) + ' margin'} />
+          <KPI label="Net Income" value={fmtUSD(curNI)} sub={fmtAcctPct(is_.net_income_pct[ci]) + ' margin'} />
+          <KPI label="Free Cash Flow" value={fmtUSD(curFCF)} />
+          <KPI label="Cumulative Cash" value={fmtUSD(cumCash)} />
+        </div>
+      ) : chModel && (
+        <div className="kpi-strip" style={{marginBottom: '1rem'}}>
+          <KPI label="EBITDA" value={fmtUSD(chModel.ebitda[ci])} sub={fmtAcctPct(chModel.ebitda_pct[ci]) + ' margin'} />
+          <KPI label="Net Income" value={fmtUSD(chModel.net_income[ci])} sub={fmtAcctPct(chModel.net_income_pct[ci]) + ' margin'} />
+          <KPI label="Gross Margin %" value={fmtAcctPct(chModel.gross_margin_pct[ci])} />
+          <KPI label="Rev Share" value={fmtAcctPct(chModel.rev_share[ci])} sub={'of platform revenue'} />
+        </div>
+      )}
+
+      {/* Sub-tab navigation */}
+      <div className="scenario-bar">
+        {FM_VIEWS.map(v => (
+          <button key={v.id} className={'scenario-btn' + (fmView === v.id ? ' active' : '')}
+            onClick={() => setFmView(v.id)}>{v.label}</button>
+        ))}
+      </div>
+
+      {/* Platform (Combined) view */}
+      {fmView === 'platform' && (
+        <React.Fragment>
+          <div className="info-banner">
+            Assumptions: DSO {fm.config.dso}d &middot; DPO {fm.config.dpo}d &middot; Tax {(fm.config.tax_rate * 100).toFixed(0)}% &middot;
+            D&amp;A ${fmt(fm.config.depreciation_monthly)}/mo &middot; CapEx ${fmt(fm.config.capex_monthly)}/mo &middot;
+            Addl OpEx ${fmt(fm.config.additional_opex_total)}/mo (
+            {Object.entries(fm.config.additional_opex).map(([k, v]) => k.replace(/_/g, ' ') + ': $' + fmt(v)).join(', ')}
+            ) &middot; Click \u25B6 arrows to drill into COGS sub-components
+          </div>
+
+          <button className="export-btn" style={{marginBottom: '.75rem'}}
+            onClick={() => exportAllCSV([
+              { title: 'Income Statement', rows: isRows },
+              { title: 'Cash Flow Statement', rows: cfRows },
+              { title: 'Fully-Loaded Channel P&L', rows: flRows },
+              { title: 'Platform Cost Rollups', rows: rollupRows },
+            ], labels, visStart, 'HOAi_COGS_Platform_All_' + new Date().toISOString().slice(0, 10) + '.csv')}>
+            &darr; Export All Tables (CSV)
+          </button>
+
+          <LedgerTable title="Income Statement" rows={isRows} exportName="Platform_IncomeStatement" />
+          <LedgerTable title="Cash Flow Statement" rows={cfRows} exportName="Platform_CashFlow" />
+          <LedgerTable title="Fully-Loaded Channel P&L" rows={flRows} exportName="Platform_ChannelPL" />
+          <LedgerTable title="Platform Cost Rollups" rows={rollupRows} exportName="Platform_CostRollups" />
+
+          <div className="wb-section">Profitability Trends</div>
+          <div className="grid gc2">
+            <div className="panel">
+              <div className="panel-title">EBITDA (bars) + Net Income (line)</div>
+              <div className="chart-wrap" style={{height:'260px'}}><canvas ref={ebitdaRef} /></div>
+            </div>
+            <div className="panel">
+              <div className="panel-title">FCF (bars) + Cumulative Cash (right axis)</div>
+              <div className="chart-wrap" style={{height:'260px'}}><canvas ref={fcfRef} /></div>
+            </div>
+          </div>
+          <div className="footnote">HOAi is a product line within Vantaca. No balance sheet, debt, or equity items. Beginning cash = $0. All assumptions configurable in unified-financial-config.json.</div>
+        </React.Fragment>
+      )}
+
+      {/* Voice channel view */}
+      {fmView === 'voice' && vm && (
+        <React.Fragment>
+          <div className="info-banner">
+            Allocated costs use revenue-proportional share (Voice: {fmtAcctPct(vm.rev_share[ci])} of platform costs this month).
+            CX staffing uses fixed allocation (80%). Channel NI may not sum to Platform NI due to independent tax treatment.
+            Click \u25B6 to drill into COGS sub-components.
+          </div>
+          <LedgerTable title="Voice \u2014 Income Statement" rows={voiceIsRows} exportName="Voice_IncomeStatement" />
+          <div className="wb-section">Voice Profitability</div>
+          <div className="panel">
+            <div className="chart-wrap" style={{height:'260px'}}><canvas ref={chEbitdaRef} /></div>
+          </div>
+        </React.Fragment>
+      )}
+
+      {/* SMS channel view */}
+      {fmView === 'sms' && sm && (
+        <React.Fragment>
+          <div className="info-banner">
+            Allocated costs use revenue-proportional share (SMS: {fmtAcctPct(sm.rev_share[ci])} of platform costs this month).
+            CX staffing uses fixed allocation (15%). Channel NI may not sum to Platform NI due to independent tax treatment.
+            Click \u25B6 to drill into COGS sub-components.
+          </div>
+          <LedgerTable title="SMS \u2014 Income Statement" rows={smsIsRows} exportName="SMS_IncomeStatement" />
+          <div className="wb-section">SMS Profitability</div>
+          <div className="panel">
+            <div className="chart-wrap" style={{height:'260px'}}><canvas ref={chEbitdaRef} /></div>
+          </div>
+        </React.Fragment>
+      )}
+
+      {/* Webchat channel view */}
+      {fmView === 'webchat' && wm && (
+        <React.Fragment>
+          <div className="info-banner">
+            <strong>Webchat launches July 2026.</strong> Projections appear from that month forward. All pre-launch months show $0 revenue with allocated CX cost only.
+            Allocated costs use revenue-proportional share (Webchat: {fmtAcctPct(wm.rev_share[ci])} of platform costs this month).
+            CX staffing uses fixed allocation (5%).
+          </div>
+          <LedgerTable title="Webchat \u2014 Income Statement" rows={webchatIsRows} exportName="Webchat_IncomeStatement" />
+          <div className="wb-section">Webchat Profitability</div>
+          <div className="panel">
+            <div className="chart-wrap" style={{height:'260px'}}><canvas ref={chEbitdaRef} /></div>
+          </div>
+        </React.Fragment>
+      )}
+    </div>
+  );
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+   APP SHELL
+   ═══════════════════════════════════════════════════════════════════════ */
+const TABS = [
+  { id: 'exec', label: 'Summary', Component: ExecSummary },
+  { id: 'voice', label: 'Voice', Component: VoiceDeepDive },
+  { id: 'sms', label: 'SMS', Component: SMSDeepDive },
+  { id: 'webchat', label: 'Webchat', Component: WebchatDeepDive },
+  { id: 'customer', label: 'Per-Customer', Component: PerCustomer },
+  { id: 'pipeline', label: 'Pipeline', Component: PipelineForecast },
+  { id: 'whatif', label: 'Assumptions', Component: WhatIf },
+  { id: 'variance', label: 'Variance', Component: Variance },
+  { id: 'financial', label: 'Financial Model', Component: FinancialModel },
+];
+
+function App() {
+  const [tab, setTab] = useState('exec');
+  const CurrentTab = TABS.find(t => t.id === tab)?.Component || ExecSummary;
+  const genAt = D.generated_at ? new Date(D.generated_at).toLocaleString() : 'N/A';
+
+  return (
+    <React.Fragment>
+      <header>
+        <div className="container">
+          <h1>HOAi \u2014 Unified COGS Model</h1>
+          <div className="meta">
+            <div>{D.month_range?.count}-month model \u00B7 {D.labels?.[0]} \u2013 {D.labels?.[D.labels?.length - 1]}</div>
+            <div>v2 \u00B7 {genAt}</div>
+          </div>
+        </div>
+      </header>
+      <nav>
+        <div className="container">
+          {TABS.map(t => (
+            <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+      <main>
+        <div className="container">
+          <CurrentTab />
+        </div>
+      </main>
+      <footer style={{borderTop: '1px solid var(--border)', padding: '.5rem 0', marginTop: '1rem'}}>
+        <div className="container" style={{display: 'flex', justifyContent: 'space-between', fontSize: '.65rem', color: 'var(--faint)', fontFamily: 'IBM Plex Mono, monospace'}}>
+          <span>HOAi / Vantaca \u00B7 Confidential</span>
+          <span>unified-financial-config.json \u00B7 {Object.keys(D.per_customer || {}).length} contracts</span>
+        </div>
+      </footer>
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
